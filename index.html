@@ -2302,7 +2302,7 @@ main>.app-tabs>*{flex-shrink:0 !important;}
           <li>An Exit with no open Entry becomes <strong>Missing Entry</strong>; an Entry with no Exit becomes <strong>Missing Exit</strong>. Nothing is guessed.</li>
           <li>Repeated scans seconds apart (several gates in a row) count as one event. Real re-entries, ambiguous gaps, unusually long or short durations and direction glitches are flagged <strong>Multiple Records</strong> or <strong>Needs Review</strong>.</li>
           <li><strong>Attendance-report layout</strong> (one row per shift): staff ID is read from column A, name from B, sign-in date from D, sign-in time from F, sign-out date from H and sign-out time from I — blank or unused columns in between are ignored. Each date and time is combined into one date-time, and every row becomes one Entry and one Exit that go through the same rules below. If a file repeats the sign-in date on an overnight sign-out (sign-out time earlier than sign-in time), the sign-out is placed on the next day.</li>
-          <li>Scans the gate <strong>denied</strong> (a “Result” column other than granted) are not attendance evidence; they are listed under record-level exceptions.</li>
+          <li>The <strong>Result</strong> column (e.g. “ACCESS GRANTED”, “BIOMETRIC VERIFY FAILED”) is <strong>ignored</strong>. Only the scan date-time and the Entry / Exit direction decide attendance.</li>
         </ul>
       </div>
     </details>
@@ -2318,8 +2318,8 @@ main>.app-tabs>*{flex-shrink:0 !important;}
         <div class="control-field"><label for="bvDupWindow">Repeat-scan window (minutes)</label><input type="number" id="bvDupWindow" value="5" min="0" step="1"></div>
         <div class="control-field"><label for="bvDateOrder">Date order in file</label>
           <select id="bvDateOrder"><option value="auto">Auto-detect</option><option value="DMY">DD/MM/YYYY</option><option value="MDY">MM/DD/YYYY</option></select></div>
-        <div class="control-field"><label for="bvExcludeDenied">Denied / failed scans</label>
-          <label class="bv-check"><input type="checkbox" id="bvExcludeDenied" checked> Exclude from attendance</label></div>
+        <div class="control-field"><label for="bvExcludeDenied">Result column</label>
+          <label class="bv-check"><input type="checkbox" id="bvExcludeDenied" disabled> Exclude denied / failed scans (disabled — Result column is ignored)</label></div>
       </div>
       <div class="bv-how" style="padding-top:0">Changes apply the next time you click “Process Biometric Report”.</div>
     </details>
@@ -2470,7 +2470,7 @@ main>.app-tabs>*{flex-shrink:0 !important;}
   </section>
 
   <footer>
-    RD/RDOT/OT requirement applies to the WR override rule only (Rule 2): triggers on Planned = WR or on Dispatched showing RD/RDOT/OT, but only pays OT when Dispatched actually contains RD, RDOT or a stand-alone OT code. Exception: Planned = WR with a real duty dispatched (shift code with times), no RD/RDOT/OT code, and a duty longer than the position's fixed working hours is treated as extension duty — worked time (capped at the dispatched duration) beyond the fixed hours is paid as Extended Duty. Extended dispatch (Rule 1) is unaffected by RD/RDOT. Fixed working baseline is position-specific (8:30 for most positions, 10:30 for Train Ambassador, 9:30 for Station Agent, 9:00 for Station Ambassador). Working Hrs above 14:00 are treated as an invalid biometric and disqualify that day from any OT, under either rule. Working time from a valid Actual punch is measured from the Dispatched cell's own scheduled start time (not the Actual sign-on stamp) through to the Actual sign-off. Working Hrs used for OT calculation is capped at 12:00 regardless of what Actual or the file's own Working Hrs implies. Calculated OT under 30 minutes is not payable and is corrected to 0:00. A valid biometric Actual record must match <code style="font-family:var(--mono)">HH:MM:SS - HH:MM:SS</code>; whenever Actual is valid, the worked duration is always computed directly from it (correctly handling overnight shifts) rather than trusting the source file's own Working Hrs column, which has shown itself unreliable for overnight shifts (N/A, or even an incorrect 0:00). The file's own Working Hrs is only used as a fallback when Actual itself is missing or malformed.
+    RD/RDOT/OT requirement applies to the WR override rule only (Rule 2): triggers on Planned = WR or on Dispatched showing RD/RDOT/OT, but only pays OT when Dispatched actually contains RD, RDOT or a stand-alone OT code. Exception: Planned = WR with a real duty dispatched (shift code with times), no RD/RDOT/OT code, and a duty longer than the position's fixed working hours is treated as extension duty — worked time (capped at the dispatched duration) beyond the fixed hours is paid as Extended Duty. Extended dispatch (Rule 1) is unaffected by RD/RDOT. Fixed working baseline is position-specific (8:30 for most positions including Train Ambassador on L3 and L5 (Train Ambassador was 10:30 for duty dates before 1 Oct 2026; Train Ambassador on L4 and L6 is 10:30 on every date), 9:30 for Station Agent, 9:00 for Station Ambassador). Working Hrs above 14:00 are treated as an invalid biometric and disqualify that day from any OT, under either rule. Working time from a valid Actual punch is measured from the Dispatched cell's own scheduled start time (not the Actual sign-on stamp) through to the Actual sign-off. Working Hrs used for OT calculation is capped at 12:00 regardless of what Actual or the file's own Working Hrs implies. Calculated OT under 30 minutes is not payable and is corrected to 0:00. A valid biometric Actual record must match <code style="font-family:var(--mono)">HH:MM:SS - HH:MM:SS</code>; whenever Actual is valid, the worked duration is always computed directly from it (correctly handling overnight shifts) rather than trusting the source file's own Working Hrs column, which has shown itself unreliable for overnight shifts (N/A, or even an incorrect 0:00). The file's own Working Hrs is only used as a fallback when Actual itself is missing or malformed.
   </footer>
 </main>
 
@@ -2493,7 +2493,7 @@ const POSITION_FIXED_MIN = {
   'EFC': 8*60+30, 'ENGR AND FAULT CONTROLLER': 8*60+30,
   'LTSS': 8*60+30, 'LEAD TRAIN STAFF SUPERVISOR': 8*60+30,
   'TSS': 8*60+30, 'TRAIN STAFF SUPERVISOR': 8*60+30,
-  'TA': 10*60+30, 'TRAIN AMBASSADOR': 10*60+30,
+  'TA': 8*60+30, 'TRAIN AMBASSADOR': 8*60+30,   // L3 and L5 from 1 Oct 2026 (earlier dates: see POSITION_FIXED_HISTORY); L4 and L6 are always 10:30 (see getFixedMinutesForPosition)
   'GSM': 8*60+30, 'GROUP STATION MASTER': 8*60+30,
   'LSS': 8*60+30, 'LEAD STATION SUPERVISOR': 8*60+30,
   'SS': 8*60+30, 'STATION SUPERVISOR': 8*60+30,
@@ -2541,6 +2541,8 @@ function normalizePosition(raw) {
 const POSITION_FIXED_HISTORY = {
   'SA':            [{ before: Date.UTC(2026, 2, 24), min: 10*60+30 }],   // Station Agent: 10:30 up to 23 Mar 2026, 9:30 from 24 Mar 2026 (after Eid)
   'STATION AGENT': [{ before: Date.UTC(2026, 2, 24), min: 10*60+30 }],
+  'TA':              [{ before: Date.UTC(2026, 9, 1), min: 10*60+30 }],   // Train Ambassador (L3 and L5): 10:30 up to 30 Sep 2026, 8:30 from 1 Oct 2026
+  'TRAIN AMBASSADOR': [{ before: Date.UTC(2026, 9, 1), min: 10*60+30 }],
 };
 // dateMs = the duty date (UTC ms). Without a date the CURRENT value is returned (the previous behaviour).
 // Resolve a roster position text to a key that exists in the hours tables. Tries the bracketed code first
@@ -2555,6 +2557,9 @@ function resolvePositionKey(raw) {
   if (known(before)) return before;
   const whole = s.replace(/&/g, 'AND').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
   if (known(whole)) return whole;
+  // Train Ambassador written with a line / depot suffix or prefix (\"TA L3\", \"TA-L5\", \"Train Ambassador L3\", \"L5 TA\")
+  // resolves to the same TA key, so L3 and L5 always share one set of hours.
+  if (/(^|[^A-Z0-9])TA([^A-Z0-9]|$)/.test(whole) || /TRAIN AMBASSADOR/.test(whole)) return 'TA';
   return first;
 }
 // Roster date cell -> UTC ms. parseRosterDate only accepts exact DD.MM.YYYY text; a header that is an Excel serial,
@@ -2573,8 +2578,18 @@ function rosterDateToMs(v) {
   }
   return null;
 }
-function getFixedMinutesForPosition(raw, dateMs) {
+// Train Ambassador on Line 4 and Line 6 only: fixed working hours are 10:30 from 1 Oct 2026 onward (before that date the previous rules apply unchanged). L3 and L5 keep the
+// date rule above (10:30 up to 30 Sep 2026, 8:30 from 1 Oct 2026). The line is the roster / report's Line column
+// (\"L4\", \"L6\", \"L4P-D\", \"L6P\" ... all start with the line number).
+const TA_L46_FIXED_MIN = 10*60+30;
+const TA_L46_FROM_MS = Date.UTC(2026, 9, 1);   // the L4 / L6 rule is effective from 1 Oct 2026; earlier duty dates keep the previous behaviour
+function isLine4or6(lineRaw) {
+  const t = String(lineRaw == null ? '' : lineRaw).trim().toUpperCase();
+  return /^(L|LINE)[\s\-_]*0*[46](?![0-9])/.test(t);
+}
+function getFixedMinutesForPosition(raw, dateMs, lineRaw) {
   const key = resolvePositionKey(raw);
+  if ((key === 'TA' || key === 'TRAIN AMBASSADOR') && isLine4or6(lineRaw) && !(typeof dateMs === 'number' && isFinite(dateMs) && dateMs < TA_L46_FROM_MS)) return TA_L46_FIXED_MIN;
   if (key && typeof dateMs === 'number' && isFinite(dateMs)) {
     const hist = POSITION_FIXED_HISTORY[key];
     if (hist) for (const e of hist) if (dateMs < e.before) return e.min;
@@ -3784,7 +3799,7 @@ function runAnalysis() {
         // treated as extension duty (paid as "Extended Duty") ONLY when the dispatched duty is longer than the
         // position's normal (fixed) working hours. Like Rule 1, the extension is what is worked beyond the
         // fixed hours — capped at the dispatched duration. A duty not longer than the fixed hours is no extension.
-        const wrFixedMin = getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal));
+        const wrFixedMin = getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4));
         const wrExtensionDuty = !hasRD && planned === 'WR' && dispatchedDurMin !== null && dispatchedDurMin > wrFixedMin;
         if (!hasRD && !wrExtensionDuty) {
           reasonSkip = 'No RD/RDOT/OT code in Dispatched';
@@ -3841,7 +3856,7 @@ function runAnalysis() {
           reasonSkip = implausibleWorking ? 'Working Hrs > 14:00 — treated as invalid biometric' : 'Working Hrs unavailable (N/A)';
         } else {
           const cappedWorking = Math.min(workingMin, dispatchedDurMin);
-          let calc = Math.max(0, cappedWorking - getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal)));
+          let calc = Math.max(0, cappedWorking - getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4)));
           if (calc < MIN_OT_MIN) calc = 0;
           correctedMin = calc;
           ruleApplied = 'Extended dispatch';
@@ -3886,7 +3901,7 @@ function runAnalysis() {
         // visible trace of why. Now anything reasonSkip was set for shows
         // up here, tagged with which rule it would have applied under.
         const ruleContext = eidActive ? holidayLabel
-          : isWrOverrideCase ? ((planned === 'WR' && !hasRD && dispatchedDurMin !== null && dispatchedDurMin > getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal))) ? 'Extended dispatch' : 'WR override')
+          : isWrOverrideCase ? ((planned === 'WR' && !hasRD && dispatchedDurMin !== null && dispatchedDurMin > getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4))) ? 'Extended dispatch' : 'WR override')
           : ramadanExtended ? 'Ramadan (IS)'
           : 'Extended dispatch';
         skipRec = { sap, name, position, date: block.dateVal, reason: reasonSkip, rule: ruleContext };
@@ -5456,7 +5471,7 @@ function processUndertimeWorkbook() {
     // someone works, not HOW LONG they owe. Falls back to the app's
     // position-based table (same one the OT Validator uses) only if Column N
     // is blank for this row.
-    const fixedMin = (typeof N === 'number' && N > 0) ? timeCellToMinutes(N) : getFixedMinutesForPosition(position, utbDateToMs(dateVal));
+    const fixedMin = (typeof N === 'number' && N > 0) ? timeCellToMinutes(N) : getFixedMinutesForPosition(position, utbDateToMs(dateVal), line);
     // Under Time is purely a duration comparison — required duty duration
     // (fixedMin) vs actual worked duration (actualMin, already crossover-
     // safe above) — never a function of clock-time start/end differences.
@@ -5882,7 +5897,7 @@ function otHistorySaFix(r) {
     let ms = rosterDateToMs(r.dateVal);
     if (ms === null && typeof r.empDateKey === 'string') { const t = Number(r.empDateKey.split('||')[1]); if (isFinite(t)) ms = t; }
     if (ms === null) return;
-    const fixed = getFixedMinutesForPosition(r.position, ms);
+    const fixed = getFixedMinutesForPosition(r.position, ms, r.line);
     let d = parseDispatchedDuration(r.dispatched);
     if ((d === null || d === undefined || !isFinite(d)) && typeof r.dispatched === 'string') {
       // saved history may hold the duty as "CODE · 05:00 - 15:30" or "CODE 05:00 - 15:30" (line break replaced)
@@ -6610,7 +6625,7 @@ const BV_DEFAULTS = {
   longReviewH: 14,    // elapsed time above this is flagged for review
   shortReviewMin: 30, // elapsed time below this is flagged for review
   dupWindowMin: 5,    // same-direction scans closer than this are treated as one gate "burst"
-  excludeDenied: true,
+  excludeDenied: false, // Result column is ignored: scan time + direction only
   dateOrder: 'auto',  // 'auto' | 'DMY' | 'MDY'
 };
 
@@ -7182,7 +7197,7 @@ function bvProcess(rows, mapping, order, S) {
     const id = bvNormId(rawId);
     const ts = bvParseTs(rawTs, order);
     const dir = bvNormDir(rawDir);
-    const granted = mapping.res === null || mapping.res === undefined ? true : bvIsGranted(rawRes);
+    const granted = true; // Result column deliberately ignored: only scan time + direction count
     const tsText = row.__txt !== undefined ? row.__txt : (typeof rawTs === 'string' ? rawTs.trim() : (ts !== null ? bvFmtDT(ts) : bvCellText(rawTs)));
     const issues = [];
     if (bvIsMissingId(id)) issues.push(['Missing Staff ID', 'Staff ID is blank or a placeholder']);
@@ -7439,7 +7454,7 @@ function bvReadSettings() {
     longReviewH: num('bvLongReview', 'Long-duration review threshold', 0, true),
     shortReviewMin: num('bvShortReview', 'Short-duration review threshold', 0, false),
     dupWindowMin: num('bvDupWindow', 'Duplicate-scan window', 0, false),
-    excludeDenied: el('bvExcludeDenied').checked,
+    excludeDenied: false,
     dateOrder: el('bvDateOrder').value,
   };
   if (S.sameGapH >= S.newGapH) throw new Error('The same-shift max gap must be smaller than the new-shift min gap.');
@@ -7700,7 +7715,7 @@ async function bvExportExceptions() {
         ['Settings used', ''],
         ['Same-shift max gap (h)', S.sameGapH], ['New-shift min gap (h)', S.newGapH], ['Max shift window (h)', S.maxShiftH],
         ['Long-duration review (h)', S.longReviewH], ['Short-duration review (min)', S.shortReviewMin], ['Duplicate-scan window (min)', S.dupWindowMin],
-        ['Denied/failed scans excluded', S.excludeDenied ? 'Yes' : 'No'],
+        ['Result column', 'Ignored (scan time + direction only)'],
       ];
       lines.forEach(l => sm.addRow(l));
       sm.getRow(1).font = { bold: true, size: 14 };
@@ -7821,7 +7836,7 @@ function utbOtSchedule() {
     if (isUtAllocationExcluded(disp.split('\n')[0].trim())) return;  // leave, training, RDOT … — not a normal scheduled duty
     let end = dt.end; if (end <= dt.start) end += 1440;
     rows.push({ id: key.slice(0, sep), sap: v.sap, name: v.name || '', position: v.position || '', line: v.line || '', dateMs,
-      dutyStartMin: dt.start, dutyEndMin: end, dispatched: disp, fixedMin: getFixedMinutesForPosition(v.position, dateMs), reportUnderMin: null, source: srcOf.get(key) || 'OT History (Dispatch)' });
+      dutyStartMin: dt.start, dutyEndMin: end, dispatched: disp, fixedMin: getFixedMinutesForPosition(v.position, dateMs, v.line), reportUnderMin: null, source: srcOf.get(key) || 'OT History (Dispatch)' });
   });
   const maint = rows.filter(r => r.source === 'Maintenance OT (Dispatch)').length;
   return { rows, total, withDisp, maint };
@@ -7936,7 +7951,7 @@ function utbBuildLiveSchedule() {
     else { dutyStartMin = plannedStartMin; dutyEndMin = plannedEndMin; }
     if (dutyStartMin === null) continue;                           // no scheduled shift on this row
 
-    const fixedMin = (typeof N === 'number' && N > 0) ? timeCellToMinutes(N) : getFixedMinutesForPosition(position, dateMs);
+    const fixedMin = (typeof N === 'number' && N > 0) ? timeCellToMinutes(N) : getFixedMinutesForPosition(position, dateMs, getVal(ws, r, 6));
 
     // what the attendance report itself says (for discrepancy remarks only)
     let reportUnderMin = null;
@@ -8503,7 +8518,7 @@ async function nsLoadSchedule() {
       assumed = true;
       const u = usual.get(x.id);
       if (u) { start = u.s; end = u.e; }
-      else { start = 23 * 60; let fx = 0; try { fx = getFixedMinutesForPosition(x.position, x.dateMs) || 0; } catch (e) { fx = 0; } end = start + (fx > 0 ? fx : 510); }
+      else { start = 23 * 60; let fx = 0; try { fx = getFixedMinutesForPosition(x.position, x.dateMs, x.line) || 0; } catch (e) { fx = 0; } end = start + (fx > 0 ? fx : 510); }
     }
     all.push({ id: x.id, sap: x.sap || x.id, name: x.name, position: x.position, line: x.line, dateMs: x.dateMs, dutyStartMin: start, dutyEndMin: end,
       duty: x.duty, source: x.source, assumed, rdot: /^RDOT/i.test(x.duty), cls: nsClassify(x.duty, start, end, !assumed) });
@@ -9132,7 +9147,7 @@ const FR_DEFAULTS = {
     'DM | OCC Duty Manager | OCC | 8.5 | 0 | 30', 'TCC | TCC Controller | OCC | 8.5 | 0 | 30', 'TC | Traffic Controller | OCC | 8.5 | 0 | 30',
     'DC | Depot Controller | OCC | 8.5 | 0 | 30', 'SC | Station Controller | OCC | 8.5 | 0 | 30', 'EFC | Engr and Fault Controller | OCC | 8.5 | 0 | 30',
     'LTSS | Lead Train Staff Supervisor | Train Staff | 8.5 | 0 | 30', 'TSS | Train Staff Supervisor | Train Staff | 8.5 | 0 | 30',
-    'SATR | Station Agent Train Rescue | Train Staff | 8.5 | 0 | 30', 'TA | Train Ambassador | Train Staff | 10.5 | 1 | 30',
+    'SATR | Station Agent Train Rescue | Train Staff | 8.5 | 0 | 30', 'TA | Train Ambassador | Train Staff | 8.5 | 0 | 30',
     'GSM | Group Station Master | Station Staff | 8.5 | 0 | 30', 'LSS | Lead Station Supervisor | Station Staff | 8.5 | 0 | 30',
     'SS | Station Supervisor | Station Staff | 8.5 | 0 | 30', 'SA | Station Agent | Station Staff | 9.5 | 1 | 30',
     'SAMB | Station Ambassador | Station Staff | 9 | 1 | 0', 'P&R | Park & Ride Attendant | Station Staff | 8.5 | 0 | 30', 'AOCC | Airport OCC | Station Staff | 8.5 | 0 | 30',
@@ -9148,7 +9163,10 @@ const FR_DEFAULTS = {
 };
 function frCfgLoad() {
   let s = null; try { s = JSON.parse(localStorage.getItem('frCfgV1') || 'null'); } catch (e) { s = null; }
-  return Object.assign({}, FR_DEFAULTS, s && typeof s === 'object' ? s : {});
+  const cfg = Object.assign({}, FR_DEFAULTS, s && typeof s === 'object' ? s : {});
+  // A reference table saved in this browser before the change still holds TA = 10:30: bring that one line up to date.
+  try { cfg.shiftRef = String(cfg.shiftRef || '').split('\n').map(l => /^\s*TA\s*\|/i.test(l) ? 'TA | Train Ambassador | Train Staff | 8.5 | 0 | 30' : l).join('\n'); } catch (e) {}
+  return cfg;
 }
 function frCfgSave(c) { try { localStorage.setItem('frCfgV1', JSON.stringify(c)); return true; } catch (e) { return false; } }
 
@@ -9180,7 +9198,13 @@ function frCompile(cfg) {
 }
 function frPosKey(raw) { return String(raw == null ? '' : raw).trim().toUpperCase().replace(/\s+/g, ' '); }
 // working-hours reference of a position (matches the abbreviation, the full name, or "Full Name (ABBR)")
-function frRefOf(position, comp) {
+function frRefOf(position, comp, line) {
+  const base = frRefOf0(position, comp);
+  // Train Ambassador on Line 4 / Line 6 only: 10:30 shift with a 1 h break (L3 and L5 keep the reference table's TA line)
+  if (base && frPosKey(base.abbr) === 'TA' && isLine4or6(line)) return Object.assign({}, base, { totalMin: TA_L46_FIXED_MIN, breakMin: 60, handMin: 0 });
+  return base;
+}
+function frRefOf0(position, comp) {
   const raw = frPosKey(position); if (!raw) return null;
   const m = raw.match(/\(([^)]+)\)\s*$/);
   return comp.ref.get(raw) || (m && comp.ref.get(frPosKey(m[1]))) || comp.ref.get(frPosKey(raw.replace(/&/g, 'AND'))) || comp.ref.get(frPosKey(raw.replace(/\(.*\)\s*$/, ''))) || null;
@@ -9306,18 +9330,19 @@ function frAnalyse(st, ctx) {
   // per-day derived values
   // Productive hours = attendance minus the position's break and handover (department working-hours reference). The deduction
   // is the full break + handover for a full shift, and pro-rata when the attendance is shorter than the shift.
-  const ref = ctx.refOf ? ctx.refOf(st.position) : null; out.ref = ref;
-  const dedOf = g => ref && g > 0 ? Math.round((ref.breakMin + ref.handMin) * Math.min(1, g / ref.totalMin)) : 0;
+  const ref = ctx.refOf ? ctx.refOf(st.position, st.line) : null; out.ref = ref;
+  const refPre = ctx.refOf ? ctx.refOf(st.position, '') : null;   // duty dates before 1 Oct 2026 keep the reference table's own TA line
+  const dedOf = (g, ms) => { const rf = (typeof ms === 'number' && ms < TA_L46_FROM_MS) ? refPre : ref; return rf && g > 0 ? Math.round((rf.breakMin + rf.handMin) * Math.min(1, g / rf.totalMin)) : 0; };
   const noShow = [];
   allDays.forEach(d => {
     if ((d.kind === 'DUTY' || d.kind === 'WR_WORKED' || d.kind === 'WORKED_UNROSTERED') && d.bio) {
       // attendance that holds no productive time (e.g. only a handover) does not make a day a worked day
-      const prod = d.bio.mins - dedOf(d.bio.mins);
+      const prod = d.bio.mins - dedOf(d.bio.mins, d.ms);
       if (prod < cfg.minWorkedMin && d.ms >= ext0) { d.origKind = d.kind; d.kind = 'NOSHOW'; noShow.push(d); }
     }
     d.working = FR_WORKING.has(d.kind); d.gap = FR_GAPKIND.has(d.kind); d.leaveLike = d.kind === 'LEAVE' || d.kind === 'NOSHOW';
-    d.grossAct = d.bio ? d.bio.mins : null; d.dedAct = d.bio ? dedOf(d.bio.mins) : 0; d.actMin = d.bio ? Math.max(0, d.bio.mins - d.dedAct) : null;
-    d.dedSch = d.schedMin !== null ? dedOf(d.schedMin) : 0; d.schMin = d.schedMin !== null ? Math.max(0, d.schedMin - d.dedSch) : null;
+    d.grossAct = d.bio ? d.bio.mins : null; d.dedAct = d.bio ? dedOf(d.bio.mins, d.ms) : 0; d.actMin = d.bio ? Math.max(0, d.bio.mins - d.dedAct) : null;
+    d.dedSch = d.schedMin !== null ? dedOf(d.schedMin, d.ms) : 0; d.schMin = d.schedMin !== null ? Math.max(0, d.schedMin - d.dedSch) : null;
     let basis = 'none', mins = 0;
     if (d.bio && d.working) { basis = 'actual'; mins = d.actMin; }
     else if (d.working && d.schMin !== null) { basis = 'scheduled'; mins = d.schMin; }
@@ -9739,7 +9764,7 @@ async function frGenerate() {
     if (!otRows.length && !schedRows.length) { frSetStatus('No roster or schedule data was found for this period. Save the OT report to OT History (Dispatch column) or load the attendance report first.', 'error'); el('frResults').style.display = 'none'; return; }
     const staff = frAssemble(otRows, schedRows, periods, comp, cover, cfg);
     const snaps = []; for (let ms = crit.toMs; ms >= crit.fromMs && snaps.length < 26; ms -= 7 * FR_DAY) snaps.unshift({ ms });
-    const ctx = { cfg, fromMs: crit.fromMs, toMs: crit.toMs, ext0, nightFrom, deptOf: p => frDeptOf(p, comp), refOf: p => frRefOf(p, comp), snaps };
+    const ctx = { cfg, fromMs: crit.fromMs, toMs: crit.toMs, ext0, nightFrom, deptOf: p => frDeptOf(p, comp), refOf: (p, ln) => frRefOf(p, comp, ln), snaps };
     const res = [];
     let excludedTrg = 0;
     staff.forEach(s => { let any = false; for (const ms of s.days.keys()) if (ms >= crit.fromMs && ms <= crit.toMs) { any = true; break; } if (!any) return;

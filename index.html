@@ -2582,14 +2582,29 @@ function rosterDateToMs(v) {
 // date rule above (10:30 up to 30 Sep 2026, 8:30 from 1 Oct 2026). The line is the roster / report's Line column
 // (\"L4\", \"L6\", \"L4P-D\", \"L6P\" ... all start with the line number).
 const TA_L46_FIXED_MIN = 10*60+30;
-const TA_L46_FROM_MS = Date.UTC(2026, 9, 1);   // the L4 / L6 rule is effective from 1 Oct 2026; earlier duty dates keep the previous behaviour
+const TA_L46_FROM_MS = Date.UTC(2026, 9, 1);
+const TA_L5_8H30_FROM_MS = Date.UTC(2026, 10, 1);   // Train Ambassador on L5 stays 10:30 through 31 Oct 2026 and is 8:30 from 1 Nov 2026   // the L4 / L6 rule is effective from 1 Oct 2026; earlier duty dates keep the previous behaviour
 function isLine4or6(lineRaw) {
   const t = String(lineRaw == null ? '' : lineRaw).trim().toUpperCase();
   return /^(L|LINE)[\s\-_]*0*[46](?![0-9])/.test(t);
 }
+function isLine5(lineRaw) {
+  const t = String(lineRaw == null ? '' : lineRaw).trim().toUpperCase();
+  return /^(L|LINE)[\s\-_]*0*5(?![0-9])/.test(t);
+}
+// Train Ambassador line overrides (10:30 = 630 min), or null when the normal date rule applies:
+//  L4 / L6: 10:30 from 1 Oct 2026 onward (and when no date is known)
+//  L5:      10:30 for duty dates before 1 Nov 2026 (8:30 from 1 Nov 2026, via the normal rule)
+//  L3 and every other line: normal date rule (10:30 before 1 Oct 2026, 8:30 from 1 Oct 2026)
+function taLineOverrideMin(lineRaw, dateMs) {
+  const hasDate = typeof dateMs === 'number' && isFinite(dateMs);
+  if (isLine4or6(lineRaw)) return (!hasDate || dateMs >= TA_L46_FROM_MS) ? TA_L46_FIXED_MIN : null;
+  if (isLine5(lineRaw)) return (hasDate && dateMs < TA_L5_8H30_FROM_MS) ? TA_L46_FIXED_MIN : null;
+  return null;
+}
 function getFixedMinutesForPosition(raw, dateMs, lineRaw) {
   const key = resolvePositionKey(raw);
-  if ((key === 'TA' || key === 'TRAIN AMBASSADOR') && isLine4or6(lineRaw) && !(typeof dateMs === 'number' && isFinite(dateMs) && dateMs < TA_L46_FROM_MS)) return TA_L46_FIXED_MIN;
+  if (key === 'TA' || key === 'TRAIN AMBASSADOR') { const ov = taLineOverrideMin(lineRaw, dateMs); if (ov !== null) return ov; }
   if (key && typeof dateMs === 'number' && isFinite(dateMs)) {
     const hist = POSITION_FIXED_HISTORY[key];
     if (hist) for (const e of hist) if (dateMs < e.before) return e.min;
@@ -8341,21 +8356,21 @@ async function utbExport() {
     tot.forEach((p, i) => { sum.getCell(`A${10 + i}`).value = p[0]; sum.getCell(`B${10 + i}`).value = p[1]; sum.getCell(`B${10 + i}`).font = { bold: true }; });
     const by = new Map();
     v.forEach(r => {
-      if (!by.has(r.id)) by.set(r.id, { id: r.id, name: r.name, days: 0, under: 0, underMin: 0, late: 0, early: 0, missing: 0 });
-      const e = by.get(r.id); if (!e.name && r.name) e.name = r.name;
+      if (!by.has(r.id)) by.set(r.id, { id: r.id, name: r.name, position: r.position || '', line: r.line || '', days: 0, under: 0, underMin: 0, late: 0, early: 0, missing: 0 });
+      const e = by.get(r.id); if (!e.name && r.name) e.name = r.name; if (!e.position && r.position) e.position = r.position; if (!e.line && r.line) e.line = r.line;
       if (r.underMin !== null) e.days++;
       if (r.underMin > 0) { e.under++; e.underMin += r.underMin; }
       if (r.lateMin > 0) e.late++; if (r.earlyMin > 0) e.early++;
       if (r.kind === 'missing' || r.kind === 'incomplete') e.missing++;
     });
     const hr = 18; sum.getCell(`A${hr - 1}`).value = 'By staff'; sum.getCell(`A${hr - 1}`).font = { bold: true, size: 12 };
-    ['Staff ID', 'Staff Name', 'Days evaluated', 'Under Time days', 'Total Under Time (hh:mm)', 'Late days', 'Early Out days', 'Missing biometric days'].forEach((h, i) => {
+    ['Staff ID', 'Staff Name', 'Position', 'Line', 'Days evaluated', 'Under Time days', 'Total Under Time (hh:mm)', 'Late days', 'Early Out days', 'Missing biometric days'].forEach((h, i) => {
       const c = sum.getCell(hr, i + 1); c.value = h; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2563EB' } }; c.alignment = { horizontal: 'center', wrapText: true };
     });
     [...by.values()].sort((a, b) => b.underMin - a.underMin).forEach((e, i) => {
-      [e.id, e.name, e.days, e.under, minutesToTotalHHMM(e.underMin), e.late, e.early, e.missing].forEach((val, ci) => { sum.getCell(hr + 1 + i, ci + 1).value = val; });
+      [e.id, e.name, e.position, e.line, e.days, e.under, minutesToTotalHHMM(e.underMin), e.late, e.early, e.missing].forEach((val, ci) => { sum.getCell(hr + 1 + i, ci + 1).value = val; });
     });
-    sum.getColumn(1).width = 52; sum.getColumn(2).width = 28; for (let i = 3; i <= 8; i++) sum.getColumn(i).width = 16;
+    sum.getColumn(1).width = 52; sum.getColumn(2).width = 28; sum.getColumn(3).width = 22; sum.getColumn(4).width = 10; for (let i = 5; i <= 10; i++) sum.getColumn(i).width = 16;
 
     const buf = await wb.xlsx.writeBuffer();
     const a = document.createElement('a');
@@ -9198,10 +9213,10 @@ function frCompile(cfg) {
 }
 function frPosKey(raw) { return String(raw == null ? '' : raw).trim().toUpperCase().replace(/\s+/g, ' '); }
 // working-hours reference of a position (matches the abbreviation, the full name, or "Full Name (ABBR)")
-function frRefOf(position, comp, line) {
+function frRefOf(position, comp, line, ms) {
   const base = frRefOf0(position, comp);
-  // Train Ambassador on Line 4 / Line 6 only: 10:30 shift with a 1 h break (L3 and L5 keep the reference table's TA line)
-  if (base && frPosKey(base.abbr) === 'TA' && isLine4or6(line)) return Object.assign({}, base, { totalMin: TA_L46_FIXED_MIN, breakMin: 60, handMin: 0 });
+  // Train Ambassador 10:30 shift (1 h break) by line and date: see taLineOverrideMin (L4/L6 from 1 Oct 2026; L5 before 1 Nov 2026)
+  if (base && frPosKey(base.abbr) === 'TA' && taLineOverrideMin(line, ms) !== null) return Object.assign({}, base, { totalMin: TA_L46_FIXED_MIN, breakMin: 60, handMin: 0 });
   return base;
 }
 function frRefOf0(position, comp) {
@@ -9331,8 +9346,7 @@ function frAnalyse(st, ctx) {
   // Productive hours = attendance minus the position's break and handover (department working-hours reference). The deduction
   // is the full break + handover for a full shift, and pro-rata when the attendance is shorter than the shift.
   const ref = ctx.refOf ? ctx.refOf(st.position, st.line) : null; out.ref = ref;
-  const refPre = ctx.refOf ? ctx.refOf(st.position, '') : null;   // duty dates before 1 Oct 2026 keep the reference table's own TA line
-  const dedOf = (g, ms) => { const rf = (typeof ms === 'number' && ms < TA_L46_FROM_MS) ? refPre : ref; return rf && g > 0 ? Math.round((rf.breakMin + rf.handMin) * Math.min(1, g / rf.totalMin)) : 0; };
+  const dedOf = (g, ms) => { const rf = (typeof ms === 'number' && ctx.refOf) ? ctx.refOf(st.position, st.line, ms) : ref; return rf && g > 0 ? Math.round((rf.breakMin + rf.handMin) * Math.min(1, g / rf.totalMin)) : 0; };
   const noShow = [];
   allDays.forEach(d => {
     if ((d.kind === 'DUTY' || d.kind === 'WR_WORKED' || d.kind === 'WORKED_UNROSTERED') && d.bio) {
@@ -9764,7 +9778,7 @@ async function frGenerate() {
     if (!otRows.length && !schedRows.length) { frSetStatus('No roster or schedule data was found for this period. Save the OT report to OT History (Dispatch column) or load the attendance report first.', 'error'); el('frResults').style.display = 'none'; return; }
     const staff = frAssemble(otRows, schedRows, periods, comp, cover, cfg);
     const snaps = []; for (let ms = crit.toMs; ms >= crit.fromMs && snaps.length < 26; ms -= 7 * FR_DAY) snaps.unshift({ ms });
-    const ctx = { cfg, fromMs: crit.fromMs, toMs: crit.toMs, ext0, nightFrom, deptOf: p => frDeptOf(p, comp), refOf: (p, ln) => frRefOf(p, comp, ln), snaps };
+    const ctx = { cfg, fromMs: crit.fromMs, toMs: crit.toMs, ext0, nightFrom, deptOf: p => frDeptOf(p, comp), refOf: (p, ln, ms) => frRefOf(p, comp, ln, ms), snaps };
     const res = [];
     let excludedTrg = 0;
     staff.forEach(s => { let any = false; for (const ms of s.days.keys()) if (ms >= crit.fromMs && ms <= crit.toMs) { any = true; break; } if (!any) return;

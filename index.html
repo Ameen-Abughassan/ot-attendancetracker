@@ -1128,6 +1128,27 @@ header .brand-mark{width:64px;height:64px;flex:none}
 .fr-grid h4{grid-column:1/-1;margin:8px 0 0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#b45309}
 .fr-codes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}
 .fr-codes small{display:block;color:#64748b;font-size:11px;margin-top:2px}
+.frs-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px}
+.frs-bar .frs-filter{width:200px;max-width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:6px 9px;font:inherit;font-size:12.5px;margin-left:auto}
+.frs-btn{min-height:0;line-height:1.25;border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:7px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.frs-btn:hover{background:#f1f5f9}
+.frs-btn.primary{background:#2563eb;border-color:#2563eb;color:#fff}.frs-btn.primary:hover{background:#1d4ed8}
+.frs-btn.danger{color:#b91c1c;border-color:#fecaca}.frs-btn.danger:hover{background:#fef2f2}
+.frs-btn.sm{padding:3px 9px;font-size:12px;min-height:0}
+.frs-dirty{font-size:12px;font-weight:700;color:#b45309;display:none}
+.frs-wrap{max-height:340px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;background:#fff}
+table.frs-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.frs-tbl th{position:sticky;top:0;background:#f1f5f9;color:#475569;text-align:left;font-size:11.5px;padding:7px 8px;border-bottom:1px solid #e2e8f0;white-space:nowrap;z-index:1}
+.frs-tbl td{padding:4px 8px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+.frs-tbl tr:hover td{background:#f8fafc}
+.frs-tbl td.num,.frs-tbl th.num{text-align:right}
+.frs-tbl input{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:6px;padding:4px 6px;font:inherit;font-size:12.5px;background:#fff}
+.frs-tbl input.num{text-align:right;min-width:62px}
+.frs-tbl input.bad{border-color:#dc2626;background:#fef2f2}
+.frs-tbl tr.frs-editing td{background:#eff6ff}
+.frs-prod{font-weight:700;color:#0f172a;white-space:nowrap}.frs-prod.bad{color:#dc2626}
+.frs-act{white-space:nowrap;text-align:right}.frs-act .frs-btn{margin-left:4px}
+.frs-empty{padding:14px;text-align:center;color:#64748b;font-size:12.5px}
 .fr-exp-sel{border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;font:inherit;font-size:13px;background:#fff}
 .fr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px;margin-bottom:12px}
 .fr-cards-sm{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
@@ -2094,13 +2115,47 @@ main>.app-tabs>*{flex-shrink:0 !important;}
         <div class="fr-settings-body">
           <div class="fr-grid" id="frSettingsGrid"></div>
           <div class="fr-codes">
-            <div style="grid-column:1/-1"><label for="frCfgShift">Shift-timing reference (department, working hours, break, handover) — one per line: <code>Abbreviation | Full name | Department | Total hours | Break (h) | Handover (min)</code></label><textarea id="frCfgShift" rows="9" spellcheck="false"></textarea><small>From Shift_Timing_for_all_Positions01.xlsx. Productive hours = attendance − break − handover. Department comes from this list first, then from the mapping below. A position missing here has nothing deducted.</small></div>
+            <div style="grid-column:1/-1">
+              <label>Shift-timing reference — working hours by position <span id="frShiftDirty" class="frs-dirty">● Unsaved changes</span></label>
+              <div class="frs-bar">
+                <button class="frs-btn primary" id="frShiftAdd" type="button">+ Add position</button>
+                <button class="frs-btn primary" id="frShiftSave" type="button">Save changes</button>
+                <button class="frs-btn" id="frShiftDiscard" type="button">Discard changes</button>
+                <span id="frShiftMsg" style="font-size:12px;color:#64748b"></span>
+                <input class="frs-filter" id="frShiftFilter" type="search" placeholder="Filter positions…" aria-label="Filter positions">
+              </div>
+              <div class="frs-wrap"><table class="frs-tbl" id="frShiftTbl"></table></div>
+              <small>Productive hours = total hours − break − handover (calculated automatically). Click <b>Edit</b> on a row to change it, then <b>Save changes</b>; the Fatigue Risk report always uses the last saved values. Stored in this browser; the Excel file is not modified. A position missing here has nothing deducted. Department comes from this table first, then from the mapping below.<br>Hours that depend on the Line or the duty date (for example Train Ambassador on L4, L5 and L6) are set in <b>Line &amp; date rules</b> below; everything those rules do not cover uses this table.</small>
+            </div>
+            <div style="grid-column:1/-1">
+              <label>Line &amp; date rules — working hours that depend on the Line and the duty date (e.g. Train Ambassador on L4 / L5 / L6) <span id="frLrDirty" class="frs-dirty">● Unsaved changes</span></label>
+              <div class="frs-bar">
+                <button class="frs-btn primary" id="frLrAdd" type="button">+ Add rule</button>
+                <button class="frs-btn primary" id="frLrSave" type="button">Save changes</button>
+                <button class="frs-btn" id="frLrDiscard" type="button">Discard changes</button>
+                <span id="frLrMsg" style="font-size:12px;color:#64748b"></span>
+                <input class="frs-filter" id="frLrFilter" type="search" placeholder="Filter rules…" aria-label="Filter rules">
+              </div>
+              <div class="frs-wrap"><table class="frs-tbl" id="frLrTbl"></table></div>
+              <small>A rule replaces the working hours of a position for the lines and duty dates it covers. <b>Lines</b>: comma separated (blank = any line); “L4” also covers “L4P-D” but not “L45”; a trailing <b>*</b> matches a prefix. <b>From / To</b>: first and last duty date the rule applies to (blank = no limit). The <b>first matching rule from the top</b> wins — use ▲ ▼ to reorder. Total Hours is used by every tab (OT Validator, Under Time, Night Shift, Fatigue Risk); Break and Handover are used by the Fatigue Risk report. Positions, lines and dates that no rule matches use the tables above (and, for Train Ambassador before 1 Oct 2026, the built-in 10:30).</small>
+            </div>
             <div><label for="frCfgRest">Weekly-rest codes (WR)</label><textarea id="frCfgRest" rows="2" spellcheck="false"></textarea><small>Comma separated. A trailing * matches a prefix.</small></div>
             <div><label for="frCfgWorkedRest">Rest-day call-in codes</label><textarea id="frCfgWorkedRest" rows="2" spellcheck="false"></textarea><small>Worked on a rest day (e.g. RDOT*, W RD).</small></div>
             <div><label for="frCfgLeave">Leave / absence codes</label><textarea id="frCfgLeave" rows="2" spellcheck="false"></textarea><small>Not working days; they do not reset the run unless set below.</small></div>
             <div><label for="frCfgWork">Other working-day codes (no times)</label><textarea id="frCfgWork" rows="2" spellcheck="false"></textarea><small>Counted as working days without hours.</small></div>
             <div><label for="frCfgTrain">Training codes (not duty)</label><textarea id="frCfgTrain" rows="2" spellcheck="false"></textarea><small>Ignored for hours, runs, nights and rest. A trailing * matches a prefix.</small></div>
-            <div style="grid-column:1/-1"><label for="frCfgDept">Department mapping — one per line: <code>Position = Department</code> (* allowed)</label><textarea id="frCfgDept" rows="5" spellcheck="false"></textarea><small>The roster has no Department column, so Department comes from this mapping. Unmapped positions show as “Unassigned”.</small></div>
+            <div style="grid-column:1/-1">
+              <label>Department mapping &amp; working hours — positions without a row in the table above (e.g. INM / Maintenance / generic) <span id="frDeptDirty" class="frs-dirty">● Unsaved changes</span></label>
+              <div class="frs-bar">
+                <button class="frs-btn primary" id="frDeptAdd" type="button">+ Add mapping</button>
+                <button class="frs-btn primary" id="frDeptSave" type="button">Save changes</button>
+                <button class="frs-btn" id="frDeptDiscard" type="button">Discard changes</button>
+                <span id="frDeptMsg" style="font-size:12px;color:#64748b"></span>
+                <input class="frs-filter" id="frDeptFilter" type="search" placeholder="Filter mappings…" aria-label="Filter mappings">
+              </div>
+              <div class="frs-wrap"><table class="frs-tbl" id="frDeptTbl"></table></div>
+              <small>The roster has no Department column, so a position that is not in the working-hours table above gets its Department from here. Use <b>*</b> at the end of a position to match a prefix (e.g. <code>MEP*</code>). Working hours are optional: fill in Total Hours, Break and Handover to deduct them (Productive = total − break − handover); leave all three empty for no deduction. A position that is also in the table above uses that table's hours. Unmapped positions show as “Unassigned”. Click <b>Edit</b> on a row to change it, then <b>Save changes</b>; the Fatigue Risk report always uses the last saved mapping. Stored in this browser.</small>
+            </div>
           </div>
           <div class="utb-actions" style="margin-top:12px">
             <button class="btn-primary" id="frSaveCfg" type="button">Save settings</button>
@@ -2578,33 +2633,62 @@ function rosterDateToMs(v) {
   }
   return null;
 }
-// Train Ambassador on Line 4 and Line 6 only: fixed working hours are 10:30 from 1 Oct 2026 onward (before that date the previous rules apply unchanged). L3 and L5 keep the
-// date rule above (10:30 up to 30 Sep 2026, 8:30 from 1 Oct 2026). The line is the roster / report's Line column
-// (\"L4\", \"L6\", \"L4P-D\", \"L6P\" ... all start with the line number).
-const TA_L46_FIXED_MIN = 10*60+30;
-const TA_L46_FROM_MS = Date.UTC(2026, 9, 1);
-const TA_L5_8H30_FROM_MS = Date.UTC(2026, 10, 1);   // Train Ambassador on L5 stays 10:30 through 31 Oct 2026 and is 8:30 from 1 Nov 2026   // the L4 / L6 rule is effective from 1 Oct 2026; earlier duty dates keep the previous behaviour
-function isLine4or6(lineRaw) {
-  const t = String(lineRaw == null ? '' : lineRaw).trim().toUpperCase();
-  return /^(L|LINE)[\s\-_]*0*[46](?![0-9])/.test(t);
+// ---- Line & date rules: working hours that depend on the staff member's Line and the duty date ------------
+// Edited in Fatigue Risk > Thresholds & rules > "Line & date rules" and stored in the browser (cfg.lineRules, one rule per line:
+// "POSITION | Lines | Effective from | Effective to | Total h | Break h | Handover min"). The FIRST matching rule from the top wins.
+// A rule applies to a position (abbreviation or full name, trailing * = prefix), to the listed lines (blank = any line;
+// "L4" also matches "L4P-D", never "L45"; trailing * = prefix) and to duty dates from/to inclusive (blank = open ended).
+// When no duty date is known a rule applies only if it has no end date (i.e. it is currently in force).
+// Rules change the Total Hours used by the OT Validator / Under Time / Night Shift tabs and the whole shift (total, break, handover)
+// used by the Fatigue Risk report. Positions / dates that no rule matches keep the previous behaviour.
+let LINE_RULES = [];
+let LINE_RULE_ALIAS = new Map();   // upper-case full position name -> abbreviation (from the shift-timing table)
+function lrIsoToMs(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim()); if (!m) return null; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? d.getTime() : null; }
+function lrNormLine(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/^(L|LINE)[\s\-_]*0*(?=\d)/, 'L').replace(/\s+/g, ''); }
+function lrCanonPos(p) {
+  const rk = (typeof resolvePositionKey === 'function') ? resolvePositionKey(p) : String(p || '').trim().toUpperCase();
+  return LINE_RULE_ALIAS.get(rk) || rk;
 }
-function isLine5(lineRaw) {
-  const t = String(lineRaw == null ? '' : lineRaw).trim().toUpperCase();
-  return /^(L|LINE)[\s\-_]*0*5(?![0-9])/.test(t);
+function lrApply(cfg) {
+  const alias = new Map();
+  String((cfg && cfg.shiftRef) || '').split(/\n/).forEach(line => {
+    const p = line.split('|').map(x => x.trim()); if (p.length >= 2 && p[0] && p[1]) alias.set(p[1].toUpperCase().replace(/\s+/g, ' '), p[0].toUpperCase().replace(/\s+/g, ' '));
+  });
+  LINE_RULE_ALIAS = alias;
+  const rules = [];
+  String((cfg && cfg.lineRules) || '').split(/\n/).forEach(line => {
+    const p = line.split('|').map(x => x.trim()); if (p.length < 7 || !p[0]) return;
+    const t = Number(p[4]), b = Number(p[5] || 0), h = Number(p[6] || 0); if (!isFinite(t) || t <= 0) return;
+    const prefix = p[0].endsWith('*');
+    rules.push({
+      pos: prefix ? p[0].slice(0, -1).trim().toUpperCase() : lrCanonPos(p[0]), prefix,
+      lines: p[1].split(/[,;]+/).map(lrNormLine).filter(Boolean),
+      fromMs: lrIsoToMs(p[2]), toMs: lrIsoToMs(p[3]),
+      totalMin: Math.round(t * 60), breakMin: Math.round((isFinite(b) ? Math.max(0, b) : 0) * 60), handMin: isFinite(h) ? Math.max(0, Math.round(h)) : 0
+    });
+  });
+  LINE_RULES = rules;
 }
-// Train Ambassador line overrides (10:30 = 630 min), or null when the normal date rule applies:
-//  L4 / L6: 10:30 from 1 Oct 2026 onward (and when no date is known)
-//  L5:      10:30 for duty dates before 1 Nov 2026 (8:30 from 1 Nov 2026, via the normal rule)
-//  L3 and every other line: normal date rule (10:30 before 1 Oct 2026, 8:30 from 1 Oct 2026)
-function taLineOverrideMin(lineRaw, dateMs) {
+function lrLineMatches(rule, lineRaw) {
+  if (!rule.lines.length) return true;
+  const t = lrNormLine(lineRaw); if (!t) return false;
+  return rule.lines.some(it => it.endsWith('*') ? t.startsWith(it.slice(0, -1)) : (t.startsWith(it) && !(/\d$/.test(it) && /^\d/.test(t.slice(it.length)))));
+}
+function lrRuleFor(position, lineRaw, dateMs) {
+  if (!LINE_RULES.length) return null;
   const hasDate = typeof dateMs === 'number' && isFinite(dateMs);
-  if (isLine4or6(lineRaw)) return (!hasDate || dateMs >= TA_L46_FROM_MS) ? TA_L46_FIXED_MIN : null;
-  if (isLine5(lineRaw)) return (hasDate && dateMs < TA_L5_8H30_FROM_MS) ? TA_L46_FIXED_MIN : null;
+  const canon = lrCanonPos(position), up = String(position || '').trim().toUpperCase();
+  for (const r of LINE_RULES) {
+    if (r.prefix ? !(up.startsWith(r.pos) || canon.startsWith(r.pos)) : r.pos !== canon) continue;
+    if (!lrLineMatches(r, lineRaw)) continue;
+    if (hasDate ? ((r.fromMs !== null && dateMs < r.fromMs) || (r.toMs !== null && dateMs > r.toMs)) : r.toMs !== null) continue;
+    return r;
+  }
   return null;
 }
 function getFixedMinutesForPosition(raw, dateMs, lineRaw) {
   const key = resolvePositionKey(raw);
-  if (key === 'TA' || key === 'TRAIN AMBASSADOR') { const ov = taLineOverrideMin(lineRaw, dateMs); if (ov !== null) return ov; }
+  { const rl = lrRuleFor(raw, lineRaw, dateMs); if (rl) return rl.totalMin; }   // configurable line & date rule (see above)
   if (key && typeof dateMs === 'number' && isFinite(dateMs)) {
     const hist = POSITION_FIXED_HISTORY[key];
     if (hist) for (const e of hist) if (dateMs < e.before) return e.min;
@@ -9140,6 +9224,7 @@ async function nsExport() {
    ============================================================================ */
 const FR_DAY = 86400000;
 const FR_DEFAULTS = {
+  lineRules: 'TA | L4, L6 | 2026-10-01 |  | 10.5 | 1 | 0\nTA | L5 |  | 2026-10-31 | 10.5 | 1 | 0',
   // consecutive working days
   maxConsec: 13, warnConsecFrom: 10, leaveResets: true,
   // weekly rest
@@ -9180,10 +9265,12 @@ function frCfgLoad() {
   let s = null; try { s = JSON.parse(localStorage.getItem('frCfgV1') || 'null'); } catch (e) { s = null; }
   const cfg = Object.assign({}, FR_DEFAULTS, s && typeof s === 'object' ? s : {});
   // A reference table saved in this browser before the change still holds TA = 10:30: bring that one line up to date.
-  try { cfg.shiftRef = String(cfg.shiftRef || '').split('\n').map(l => /^\s*TA\s*\|/i.test(l) ? 'TA | Train Ambassador | Train Staff | 8.5 | 0 | 30' : l).join('\n'); } catch (e) {}
+  // One-time only: once the table has been saved by the user (taRefV2 flag) their own TA values are never overwritten.
+  if (!cfg.taRefV2) { try { cfg.shiftRef = String(cfg.shiftRef || '').split('\n').map(l => /^\s*TA\s*\|/i.test(l) ? 'TA | Train Ambassador | Train Staff | 8.5 | 0 | 30' : l).join('\n'); } catch (e) {} }
+  lrApply(cfg);
   return cfg;
 }
-function frCfgSave(c) { try { localStorage.setItem('frCfgV1', JSON.stringify(c)); return true; } catch (e) { return false; } }
+function frCfgSave(c) { lrApply(c); try { localStorage.setItem('frCfgV1', JSON.stringify(c)); return true; } catch (e) { return false; } }
 
 // ---- duty code handling -----------------------------------------------------------------
 function frNormCode(raw) { return String(raw == null ? '' : raw).split(/\r?\n/)[0].trim().toUpperCase().replace(/\s+/g, ' '); }
@@ -9199,8 +9286,11 @@ function frCompile(cfg) {
   const dept = [];
   String(cfg.deptMap || '').split(/\n/).forEach(line => {
     const i = line.lastIndexOf('='); if (i < 1) return;
-    const k = line.slice(0, i).trim().toUpperCase().replace(/\s+/g, ' '), v = line.slice(i + 1).trim();
-    if (k && v) dept.push({ m: frMatcher([k]), v });
+    const k = line.slice(0, i).trim().toUpperCase().replace(/\s+/g, ' '), parts = line.slice(i + 1).split('|').map(x => x.trim()), v = parts[0];
+    // optional working hours after the department: "POSITION = Department | total h | break h | handover min"
+    const t = Number(parts[1]), bk = Number(parts[2] || 0), hd = Number(parts[3] || 0);
+    const hrs = parts[1] && isFinite(t) && t > 0 ? { abbr: line.slice(0, i).trim(), name: line.slice(0, i).trim(), dept: v, totalMin: Math.round(t * 60), breakMin: Math.round((isFinite(bk) ? Math.max(0, bk) : 0) * 60), handMin: isFinite(hd) ? Math.max(0, Math.round(hd)) : 0 } : null;
+    if (k && v) dept.push({ m: frMatcher([k]), v, ref: hrs });
   });
   const ref = new Map();
   String(cfg.shiftRef || '').split(/\n/).forEach(line => {
@@ -9213,16 +9303,29 @@ function frCompile(cfg) {
 }
 function frPosKey(raw) { return String(raw == null ? '' : raw).trim().toUpperCase().replace(/\s+/g, ' '); }
 // working-hours reference of a position (matches the abbreviation, the full name, or "Full Name (ABBR)")
+function frDeptFromMap(position, comp) {
+  const p = (typeof normalizePosition === 'function') ? normalizePosition(position) : String(position || '').trim().toUpperCase();
+  const raw = String(position || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  for (const d of comp.dept) if (d.m(p) || d.m(raw)) return d.v;
+  return 'Unassigned';
+}
 function frRefOf(position, comp, line, ms) {
   const base = frRefOf0(position, comp);
-  // Train Ambassador 10:30 shift (1 h break) by line and date: see taLineOverrideMin (L4/L6 from 1 Oct 2026; L5 before 1 Nov 2026)
-  if (base && frPosKey(base.abbr) === 'TA' && taLineOverrideMin(line, ms) !== null) return Object.assign({}, base, { totalMin: TA_L46_FIXED_MIN, breakMin: 60, handMin: 0 });
-  return base;
+  // a Line & date rule (Thresholds & rules) replaces the shift for that position / line / duty date
+  const rl = lrRuleFor(position, line, ms);
+  if (!rl) return base;
+  const t = base || { abbr: String(position || '').trim(), name: String(position || '').trim(), dept: frDeptFromMap(position, comp) };
+  return Object.assign({}, t, { totalMin: rl.totalMin, breakMin: rl.breakMin, handMin: rl.handMin });
 }
 function frRefOf0(position, comp) {
   const raw = frPosKey(position); if (!raw) return null;
   const m = raw.match(/\(([^)]+)\)\s*$/);
-  return comp.ref.get(raw) || (m && comp.ref.get(frPosKey(m[1]))) || comp.ref.get(frPosKey(raw.replace(/&/g, 'AND'))) || comp.ref.get(frPosKey(raw.replace(/\(.*\)\s*$/, ''))) || null;
+  const hit = comp.ref.get(raw) || (m && comp.ref.get(frPosKey(m[1]))) || comp.ref.get(frPosKey(raw.replace(/&/g, 'AND'))) || comp.ref.get(frPosKey(raw.replace(/\(.*\)\s*$/, ''))) || null;
+  if (hit) return hit;
+  // not in the shift-timing table: a department-mapping row (INM / Maintenance / generic) may carry its own working hours
+  const p = (typeof normalizePosition === 'function') ? normalizePosition(position) : String(position || '').trim().toUpperCase();
+  for (const d of comp.dept) if (d.ref && (d.m(p) || d.m(raw))) return d.ref;
+  return null;
 }
 function frDeptOf(position, comp) {
   const rf = frRefOf(position, comp); if (rf) return rf.dept;
@@ -9666,11 +9769,366 @@ function frBuildSettings() {
   });
   g.innerHTML = h; frFillSettings();
 }
+
+// ---------- Shift-timing reference: editable table ----------
+// Working rows live in FR.shiftRows (strings while editing); the saved form stays cfg.shiftRef ("ABBR | Name | Dept | total h | break h | handover min").
+function frShEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function frShiftParse(txt) {
+  const rows = [];
+  String(txt || '').split(/\n/).forEach(line => {
+    const p = line.split('|').map(x => x.trim()); if (p.length < 6 || !p[0]) return;
+    rows.push({ abbr: p[0], name: p[1], dept: p[2], total: p[3], brk: p[4], hand: p[5], edit: false });
+  });
+  return rows;
+}
+function frShNum(v) { const t = String(v == null ? '' : v).trim(); if (t === '') return NaN; const n = Number(t.replace(',', '.')); return isFinite(n) ? n : NaN; }
+function frShiftProd(r) {
+  const t = frShNum(r.total), b = frShNum(r.brk), h = frShNum(r.hand);
+  if (!isFinite(t) || !isFinite(b) || !isFinite(h)) return null;
+  return t - b - h / 60;
+}
+function frShiftFmtProd(v) {
+  if (v === null) return '—';
+  const m = Math.round(Math.abs(v) * 60), sign = v < 0 ? '−' : '';
+  return `${sign}${Math.abs(v).toFixed(2)} h (${sign}${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')})`;
+}
+// returns one { field: message } object per row (empty object = valid)
+function frShiftValidate(rows) {
+  const errs = rows.map(() => ({})), seen = new Map(), bad = /[|\n\r]/;
+  rows.forEach((r, i) => {
+    const e = errs[i], ab = String(r.abbr).trim(), nm = String(r.name).trim(), dp = String(r.dept).trim();
+    if (!ab) e.abbr = 'Abbreviation is required'; else if (bad.test(ab)) e.abbr = 'The “|” character is not allowed';
+    else { const k = ab.toUpperCase(); if (seen.has(k)) { e.abbr = 'Duplicate abbreviation'; const j = seen.get(k); if (!errs[j].abbr) errs[j].abbr = 'Duplicate abbreviation'; } else seen.set(k, i); }
+    if (!nm) e.name = 'Full position name is required'; else if (bad.test(nm)) e.name = 'The “|” character is not allowed';
+    if (bad.test(dp)) e.dept = 'The “|” character is not allowed';
+    const t = frShNum(r.total), b = frShNum(r.brk), h = frShNum(r.hand);
+    if (!isFinite(t)) e.total = 'Enter the total working hours'; else if (t <= 0) e.total = 'Must be greater than 0'; else if (t > 24) e.total = 'Cannot exceed 24 hours';
+    if (!isFinite(b)) e.brk = 'Enter the break in hours (0 if none)'; else if (b < 0) e.brk = 'Cannot be negative';
+    if (!isFinite(h)) e.hand = 'Enter the handover in minutes (0 if none)'; else if (h < 0) e.hand = 'Cannot be negative';
+    if (!e.total && !e.brk && !e.hand && t - b - h / 60 <= 0) e.total = 'Break + handover must be less than the total hours';
+  });
+  return errs;
+}
+function frShiftSerialize(rows) {
+  const n = v => String(Math.round(frShNum(v) * 1000) / 1000);
+  return rows.map(r => [String(r.abbr).trim(), String(r.name).trim(), String(r.dept).trim(), n(r.total), n(r.brk), String(Math.round(frShNum(r.hand)))].join(' | ')).join('\n');
+}
+function frShiftSetDirty(on) { FR.shiftDirty = !!on; const d = el('frShiftDirty'); if (d) d.style.display = on ? 'inline' : 'none'; }
+function frShiftMsg(t, err) { const m = el('frShiftMsg'); if (m) { m.textContent = t || ''; m.style.color = err ? '#b91c1c' : '#64748b'; } }
+function frShiftLoad(txt) { FR.shiftRows = frShiftParse(txt); frShiftSetDirty(false); frShiftMsg(''); frShiftRender(); }
+function frShiftRender() {
+  const tbl = el('frShiftTbl'); if (!tbl) return;
+  const q = (el('frShiftFilter').value || '').trim().toUpperCase(), errs = frShiftValidate(FR.shiftRows);
+  const cls = (i, f) => errs[i][f] ? ' bad' : '';
+  const tip = (i, f) => errs[i][f] ? ` title="${frShEsc(errs[i][f])}"` : '';
+  let h = '<thead><tr><th>Abbreviation</th><th>Full Position Name</th><th>Department</th><th class="num">Total Hours</th><th class="num">Break (h)</th><th class="num">Handover (min)</th><th class="num">Productive Hours</th><th></th></tr></thead><tbody>';
+  let shown = 0;
+  FR.shiftRows.forEach((r, i) => {
+    if (q && !r.edit && !(`${r.abbr} ${r.name} ${r.dept}`.toUpperCase().includes(q))) return;
+    shown++;
+    const prod = frShiftProd(r), prodBad = prod !== null && prod <= 0;
+    if (r.edit) {
+      const inp = (f, c, ph) => `<input class="${c}${cls(i, f)}" data-i="${i}" data-f="${f}" value="${frShEsc(r[f])}" placeholder="${ph}" spellcheck="false"${tip(i, f)}${c === 'num' ? ' inputmode="decimal"' : ''}>`;
+      h += `<tr class="frs-editing" data-row="${i}"><td>${inp('abbr', '', 'e.g. TA')}</td><td>${inp('name', '', 'Full position name')}</td><td>${inp('dept', '', 'Department')}</td><td>${inp('total', 'num', '8.5')}</td><td>${inp('brk', 'num', '0')}</td><td>${inp('hand', 'num', '30')}</td>`
+        + `<td class="num frs-prod${prodBad ? ' bad' : ''}" data-prod="${i}">${frShiftFmtProd(prod)}</td><td class="frs-act"><button class="frs-btn sm" type="button" data-act="done" data-i="${i}">Done</button><button class="frs-btn sm danger" type="button" data-act="del" data-i="${i}">Delete</button></td></tr>`;
+    } else {
+      h += `<tr data-row="${i}"><td><b>${frShEsc(r.abbr)}</b></td><td>${frShEsc(r.name)}</td><td>${frShEsc(r.dept)}</td><td class="num">${frShEsc(r.total)}</td><td class="num">${frShEsc(r.brk)}</td><td class="num">${frShEsc(r.hand)}</td>`
+        + `<td class="num frs-prod${prodBad ? ' bad' : ''}">${frShiftFmtProd(prod)}</td><td class="frs-act"><button class="frs-btn sm" type="button" data-act="edit" data-i="${i}">Edit</button><button class="frs-btn sm danger" type="button" data-act="del" data-i="${i}">Delete</button></td></tr>`;
+    }
+  });
+  if (!shown) h += `<tr><td colspan="8" class="frs-empty">${FR.shiftRows.length ? 'No position matches the filter.' : 'No positions defined — nothing will be deducted. Click “+ Add position”.'}</td></tr>`;
+  tbl.innerHTML = h + '</tbody>';
+}
+// validates everything, then stores it; returns false (and highlights the problems) when something is invalid
+function frShiftCommit() {
+  const errs = frShiftValidate(FR.shiftRows);
+  if (errs.some(e => Object.keys(e).length)) {
+    FR.shiftRows.forEach((r, i) => { if (Object.keys(errs[i]).length) r.edit = true; });
+    el('frShiftFilter').value = ''; frShiftRender();
+    frShiftMsg('Not saved — fix the highlighted fields (hover a field to see why).', true);
+    return false;
+  }
+  FR.cfg.shiftRef = frShiftSerialize(FR.shiftRows); FR.cfg.taRefV2 = true;
+  const ok = frCfgSave(FR.cfg);
+  FR.shiftRows.forEach(r => { r.edit = false; });
+  frShiftSetDirty(false); frShiftRender();
+  frShiftMsg(ok ? 'Saved. The Fatigue Risk report will use these values — click “Generate dashboard” to refresh.' : 'Could not save in this browser; the values apply to this session only.', !ok);
+  return true;
+}
+function frShiftInit() {
+  const tbl = el('frShiftTbl'); if (!tbl || tbl.dataset.bound) return; tbl.dataset.bound = '1';
+  tbl.addEventListener('input', ev => {
+    const t = ev.target; if (!t.dataset || t.dataset.f === undefined) return;
+    const i = +t.dataset.i, f = t.dataset.f, r = FR.shiftRows[i]; if (!r) return;
+    r[f] = t.value; frShiftSetDirty(true); frShiftMsg('');
+    // live recalculation + validation of this row only (keeps the cursor in place)
+    const errs = frShiftValidate(FR.shiftRows), prod = frShiftProd(r), row = t.closest('tr');
+    row.querySelectorAll('input[data-f]').forEach(inp => { const m = errs[i][inp.dataset.f]; inp.classList.toggle('bad', !!m); if (m) inp.title = m; else inp.removeAttribute('title'); });
+    const cell = row.querySelector('[data-prod]'); cell.textContent = frShiftFmtProd(prod); cell.classList.toggle('bad', prod !== null && prod <= 0);
+    if (f === 'abbr') frShiftRender2Dupes(errs);
+  });
+  tbl.addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-act]'); if (!b) return;
+    const i = +b.dataset.i, r = FR.shiftRows[i]; if (!r) return;
+    if (b.dataset.act === 'edit') { r.edit = true; frShiftRender(); const f = tbl.querySelector(`input[data-i="${i}"][data-f="total"]`); if (f) { f.focus(); f.select(); } }
+    else if (b.dataset.act === 'done') {
+      const e = frShiftValidate(FR.shiftRows)[i];
+      if (Object.keys(e).length) { frShiftMsg('Fix the highlighted fields before closing this row.', true); frShiftRender(); return; }
+      r.edit = false; frShiftMsg(''); frShiftRender();
+    } else if (b.dataset.act === 'del') {
+      if (!confirm(`Delete position “${(r.abbr || '').trim() || 'new row'}”?\nThis only takes effect after “Save changes”.`)) return;
+      FR.shiftRows.splice(i, 1); frShiftSetDirty(true); frShiftMsg(''); frShiftRender();
+    }
+  });
+  el('frShiftAdd').addEventListener('click', () => {
+    el('frShiftFilter').value = '';
+    FR.shiftRows.push({ abbr: '', name: '', dept: '', total: '8.5', brk: '0', hand: '30', edit: true });
+    frShiftSetDirty(true); frShiftMsg(''); frShiftRender();
+    const w = tbl.parentElement; w.scrollTop = w.scrollHeight;
+    const f = tbl.querySelector(`input[data-i="${FR.shiftRows.length - 1}"][data-f="abbr"]`); if (f) f.focus();
+  });
+  el('frShiftSave').addEventListener('click', frShiftCommit);
+  el('frShiftDiscard').addEventListener('click', () => { if (FR.shiftDirty && !confirm('Discard all unsaved working-hours changes?')) return; frShiftLoad(FR.cfg.shiftRef); frShiftMsg('Changes discarded.'); });
+  el('frShiftFilter').addEventListener('input', frShiftRender);
+}
+// duplicate-abbreviation markers can change on other rows while typing: refresh just those inputs
+function frShiftRender2Dupes(errs) {
+  el('frShiftTbl').querySelectorAll('input[data-f="abbr"]').forEach(inp => { const m = errs[+inp.dataset.i] && errs[+inp.dataset.i].abbr; inp.classList.toggle('bad', !!m); if (m) inp.title = m; else inp.removeAttribute('title'); });
+}
+
+// ---------- Department mapping: editable table ----------
+// Saved form stays cfg.deptMap, one per line: "POSITION = Department" or "POSITION = Department | total h | break h | handover min"
+// (* allowed at the end of a position). Hours are optional: a row without them deducts nothing.
+function frDeptParse(txt) {
+  const rows = [];
+  String(txt || '').split(/\n/).forEach(line => {
+    const i = line.lastIndexOf('='); if (i < 1) return;
+    const pos = line.slice(0, i).trim(), parts = line.slice(i + 1).split('|').map(x => x.trim()), dept = parts[0]; if (!pos || !dept) return;
+    rows.push({ pos, dept, total: parts[1] || '', brk: parts[2] || '', hand: parts[3] || '', edit: false });
+  });
+  return rows;
+}
+function frDeptHasHours(r) { return String(r.total).trim() !== '' || String(r.brk).trim() !== '' || String(r.hand).trim() !== ''; }
+function frDeptProd(r) {
+  const t = frShNum(r.total); if (!isFinite(t)) return null;
+  const b = String(r.brk).trim() === '' ? 0 : frShNum(r.brk), h = String(r.hand).trim() === '' ? 0 : frShNum(r.hand);
+  if (!isFinite(b) || !isFinite(h)) return null;
+  return t - b - h / 60;
+}
+function frDeptValidate(rows) {
+  const errs = rows.map(() => ({})), seen = new Map();
+  rows.forEach((r, i) => {
+    const e = errs[i], ps = String(r.pos).trim(), dp = String(r.dept).trim();
+    if (!ps) e.pos = 'Position is required'; else if (/[\n\r]/.test(ps)) e.pos = 'Line breaks are not allowed';
+    else { const k = ps.toUpperCase().replace(/\s+/g, ' '); if (seen.has(k)) { e.pos = 'Duplicate position'; const j = seen.get(k); if (!errs[j].pos) errs[j].pos = 'Duplicate position'; } else seen.set(k, i); }
+    if (!dp) e.dept = 'Department is required'; else if (/[=|\n\r]/.test(dp)) e.dept = 'The “=” and “|” characters and line breaks are not allowed';
+    if (frDeptHasHours(r)) {   // hours are optional, but when given they must be complete and sensible (blank break / handover count as 0)
+      const t = frShNum(r.total), bBlank = String(r.brk).trim() === '', hBlank = String(r.hand).trim() === '';
+      const b = bBlank ? 0 : frShNum(r.brk), h = hBlank ? 0 : frShNum(r.hand);
+      if (!isFinite(t)) e.total = 'Enter the total working hours (or clear all three hour fields for no deduction)'; else if (t <= 0) e.total = 'Must be greater than 0'; else if (t > 24) e.total = 'Cannot exceed 24 hours';
+      if (!isFinite(b)) e.brk = 'Enter a number of hours'; else if (b < 0) e.brk = 'Cannot be negative';
+      if (!isFinite(h)) e.hand = 'Enter a number of minutes'; else if (h < 0) e.hand = 'Cannot be negative';
+      if (!e.total && !e.brk && !e.hand && t - b - h / 60 <= 0) e.total = 'Break + handover must be less than the total hours';
+    }
+  });
+  return errs;
+}
+function frDeptSerialize(rows) {
+  const n = v => String(Math.round(frShNum(v) * 1000) / 1000);
+  return rows.map(r => {
+    const base = `${String(r.pos).trim()} = ${String(r.dept).trim()}`; if (!frDeptHasHours(r)) return base;
+    const b = String(r.brk).trim() === '' ? 0 : r.brk, h = String(r.hand).trim() === '' ? 0 : r.hand;
+    return `${base} | ${n(r.total)} | ${n(b)} | ${Math.round(frShNum(h))}`;
+  }).join('\n');
+}
+function frDeptSetDirty(on) { FR.deptDirty = !!on; const d = el('frDeptDirty'); if (d) d.style.display = on ? 'inline' : 'none'; }
+function frDeptMsg(t, err) { const m = el('frDeptMsg'); if (m) { m.textContent = t || ''; m.style.color = err ? '#b91c1c' : '#64748b'; } }
+function frDeptLoad(txt) { FR.deptRows = frDeptParse(txt); frDeptSetDirty(false); frDeptMsg(''); frDeptRender(); }
+function frDeptRender() {
+  const tbl = el('frDeptTbl'); if (!tbl) return;
+  const q = (el('frDeptFilter').value || '').trim().toUpperCase(), errs = frDeptValidate(FR.deptRows);
+  const cls = (i, f) => errs[i][f] ? ' bad' : '', tip = (i, f) => errs[i][f] ? ` title="${frShEsc(errs[i][f])}"` : '';
+  let h = '<thead><tr><th>Position (use * for a prefix)</th><th>Department</th><th class="num">Total Hours</th><th class="num">Break (h)</th><th class="num">Handover (min)</th><th class="num">Productive Hours</th><th></th></tr></thead><tbody>', shown = 0;
+  FR.deptRows.forEach((r, i) => {
+    if (q && !r.edit && !(`${r.pos} ${r.dept}`.toUpperCase().includes(q))) return;
+    shown++;
+    const prod = frDeptProd(r), prodBad = prod !== null && prod <= 0;
+    if (r.edit) {
+      const inp = (f, c, ph) => `<input class="${(c + cls(i, f)).trim()}" data-i="${i}" data-f="${f}" value="${frShEsc(r[f])}" placeholder="${ph}" spellcheck="false"${tip(i, f)}${c === 'num' ? ' inputmode="decimal"' : ''}>`;
+      h += `<tr class="frs-editing" data-row="${i}"><td>${inp('pos', '', 'e.g. MEP*')}</td><td>${inp('dept', '', 'e.g. INM (Infrastructure Maintenance)')}</td><td>${inp('total', 'num', '8.5')}</td><td>${inp('brk', 'num', '0')}</td><td>${inp('hand', 'num', '30')}</td>`
+        + `<td class="num frs-prod${prodBad ? ' bad' : ''}" data-prod="${i}">${frShiftFmtProd(prod)}</td><td class="frs-act"><button class="frs-btn sm" type="button" data-act="done" data-i="${i}">Done</button><button class="frs-btn sm danger" type="button" data-act="del" data-i="${i}">Delete</button></td></tr>`;
+    } else {
+      const has = frDeptHasHours(r), dash = '<span style="color:#94a3b8">—</span>';
+      h += `<tr data-row="${i}"><td><b>${frShEsc(r.pos)}</b></td><td>${frShEsc(r.dept)}</td><td class="num">${has ? frShEsc(r.total) : dash}</td><td class="num">${has ? frShEsc(String(r.brk).trim() === '' ? '0' : r.brk) : dash}</td><td class="num">${has ? frShEsc(String(r.hand).trim() === '' ? '0' : r.hand) : dash}</td>`
+        + `<td class="num frs-prod${prodBad ? ' bad' : ''}">${has ? frShiftFmtProd(prod) : dash}</td><td class="frs-act"><button class="frs-btn sm" type="button" data-act="edit" data-i="${i}">Edit</button><button class="frs-btn sm danger" type="button" data-act="del" data-i="${i}">Delete</button></td></tr>`;
+    }
+  });
+  if (!shown) h += `<tr><td colspan="7" class="frs-empty">${FR.deptRows.length ? 'No mapping matches the filter.' : 'No mappings defined — unmapped positions show as “Unassigned”. Click “+ Add mapping”.'}</td></tr>`;
+  tbl.innerHTML = h + '</tbody>';
+}
+function frDeptCommit() {
+  const errs = frDeptValidate(FR.deptRows);
+  if (errs.some(e => Object.keys(e).length)) {
+    FR.deptRows.forEach((r, i) => { if (Object.keys(errs[i]).length) r.edit = true; });
+    el('frDeptFilter').value = ''; frDeptRender();
+    frDeptMsg('Not saved — fix the highlighted fields (hover a field to see why).', true);
+    return false;
+  }
+  FR.cfg.deptMap = frDeptSerialize(FR.deptRows);
+  const ok = frCfgSave(FR.cfg);
+  FR.deptRows.forEach(r => { r.edit = false; });
+  frDeptSetDirty(false); frDeptRender();
+  frDeptMsg(ok ? 'Saved. The Fatigue Risk report will use this mapping — click “Generate dashboard” to refresh.' : 'Could not save in this browser; the mapping applies to this session only.', !ok);
+  return true;
+}
+function frDeptInit() {
+  const tbl = el('frDeptTbl'); if (!tbl || tbl.dataset.bound) return; tbl.dataset.bound = '1';
+  tbl.addEventListener('input', ev => {
+    const t = ev.target; if (!t.dataset || t.dataset.f === undefined) return;
+    const i = +t.dataset.i, r = FR.deptRows[i]; if (!r) return;
+    r[t.dataset.f] = t.value; frDeptSetDirty(true); frDeptMsg('');
+    const errs = frDeptValidate(FR.deptRows);
+    tbl.querySelectorAll('input[data-f]').forEach(inp => { const m = errs[+inp.dataset.i] && errs[+inp.dataset.i][inp.dataset.f]; inp.classList.toggle('bad', !!m); if (m) inp.title = m; else inp.removeAttribute('title'); });
+    const pc = t.closest('tr').querySelector('[data-prod]'), pv = frDeptProd(r); if (pc) { pc.textContent = frShiftFmtProd(pv); pc.classList.toggle('bad', pv !== null && pv <= 0); }
+  });
+  tbl.addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-act]'); if (!b) return;
+    const i = +b.dataset.i, r = FR.deptRows[i]; if (!r) return;
+    if (b.dataset.act === 'edit') { r.edit = true; frDeptRender(); const f = tbl.querySelector(`input[data-i="${i}"][data-f="dept"]`); if (f) { f.focus(); f.select(); } }
+    else if (b.dataset.act === 'done') {
+      if (Object.keys(frDeptValidate(FR.deptRows)[i]).length) { frDeptMsg('Fix the highlighted fields before closing this row.', true); frDeptRender(); return; }
+      r.edit = false; frDeptMsg(''); frDeptRender();
+    } else if (b.dataset.act === 'del') {
+      if (!confirm(`Delete the mapping for “${(r.pos || '').trim() || 'new row'}”?\nThis only takes effect after “Save changes”.`)) return;
+      FR.deptRows.splice(i, 1); frDeptSetDirty(true); frDeptMsg(''); frDeptRender();
+    }
+  });
+  el('frDeptAdd').addEventListener('click', () => {
+    el('frDeptFilter').value = '';
+    FR.deptRows.push({ pos: '', dept: '', edit: true });
+    frDeptSetDirty(true); frDeptMsg(''); frDeptRender();
+    const w = tbl.parentElement; w.scrollTop = w.scrollHeight;
+    const f = tbl.querySelector(`input[data-i="${FR.deptRows.length - 1}"][data-f="pos"]`); if (f) f.focus();
+  });
+  el('frDeptSave').addEventListener('click', frDeptCommit);
+  el('frDeptDiscard').addEventListener('click', () => { if (FR.deptDirty && !confirm('Discard all unsaved department-mapping changes?')) return; frDeptLoad(FR.cfg.deptMap); frDeptMsg('Changes discarded.'); });
+  el('frDeptFilter').addEventListener('input', frDeptRender);
+}
+
+// ---------- Line & date rules: editable table ----------
+// Saved form stays cfg.lineRules: "POSITION | Lines | From | To | Total h | Break h | Handover min" (ISO dates), first match wins.
+function frLrParse(txt) {
+  const rows = [];
+  String(txt || '').split(/\n/).forEach(line => {
+    const p = line.split('|').map(x => x.trim()); if (p.length < 7 || !p[0]) return;
+    rows.push({ pos: p[0], lines: p[1], from: p[2], to: p[3], total: p[4], brk: p[5], hand: p[6], edit: false });
+  });
+  return rows;
+}
+function frLrFmtDate(iso, blank) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? `${m[3]}.${m[2]}.${m[1]}` : blank; }
+function frLrValidate(rows) {
+  const errs = rows.map(() => ({})), bad = /[|\n\r]/;
+  rows.forEach((r, i) => {
+    const e = errs[i], ps = String(r.pos).trim();
+    if (!ps) e.pos = 'Position is required'; else if (bad.test(ps)) e.pos = 'The “|” character is not allowed';
+    if (bad.test(String(r.lines))) e.lines = 'The “|” character is not allowed';
+    const f = String(r.from).trim(), t = String(r.to).trim();
+    if (f && lrIsoToMs(f) === null) e.from = 'Enter a valid date'; if (t && lrIsoToMs(t) === null) e.to = 'Enter a valid date';
+    if (!e.from && !e.to && f && t && lrIsoToMs(f) > lrIsoToMs(t)) e.to = '“To” must not be before “From”';
+    const tot = frShNum(r.total), b = frShNum(r.brk), h = frShNum(r.hand);
+    if (!isFinite(tot)) e.total = 'Enter the total working hours'; else if (tot <= 0) e.total = 'Must be greater than 0'; else if (tot > 24) e.total = 'Cannot exceed 24 hours';
+    if (!isFinite(b)) e.brk = 'Enter the break in hours (0 if none)'; else if (b < 0) e.brk = 'Cannot be negative';
+    if (!isFinite(h)) e.hand = 'Enter the handover in minutes (0 if none)'; else if (h < 0) e.hand = 'Cannot be negative';
+    if (!e.total && !e.brk && !e.hand && tot - b - h / 60 <= 0) e.total = 'Break + handover must be less than the total hours';
+  });
+  return errs;
+}
+function frLrSerialize(rows) {
+  const n = v => String(Math.round(frShNum(v) * 1000) / 1000);
+  return rows.map(r => [String(r.pos).trim(), String(r.lines).trim().replace(/\s*[,;]\s*/g, ', '), String(r.from).trim(), String(r.to).trim(), n(r.total), n(r.brk), String(Math.round(frShNum(r.hand)))].join(' | ')).join('\n');
+}
+function frLrSetDirty(on) { FR.lrDirty = !!on; const d = el('frLrDirty'); if (d) d.style.display = on ? 'inline' : 'none'; }
+function frLrMsg(t, err) { const m = el('frLrMsg'); if (m) { m.textContent = t || ''; m.style.color = err ? '#b91c1c' : '#64748b'; } }
+function frLrLoad(txt) { FR.lrRows = frLrParse(txt); frLrSetDirty(false); frLrMsg(''); frLrRender(); }
+function frLrRender() {
+  const tbl = el('frLrTbl'); if (!tbl) return;
+  const q = (el('frLrFilter').value || '').trim().toUpperCase(), errs = frLrValidate(FR.lrRows);
+  const cls = (i, f) => errs[i][f] ? ' bad' : '', tip = (i, f) => errs[i][f] ? ` title="${frShEsc(errs[i][f])}"` : '';
+  let h = '<thead><tr><th>#</th><th>Position</th><th>Lines</th><th>From</th><th>To</th><th class="num">Total Hours</th><th class="num">Break (h)</th><th class="num">Handover (min)</th><th class="num">Productive Hours</th><th></th></tr></thead><tbody>', shown = 0;
+  const last = FR.lrRows.length - 1, mute = t => `<span style="color:#94a3b8">${t}</span>`;
+  FR.lrRows.forEach((r, i) => {
+    if (q && !r.edit && !(`${r.pos} ${r.lines}`.toUpperCase().includes(q))) return;
+    shown++;
+    const prod = frShiftProd(r), prodBad = prod !== null && prod <= 0;
+    const order = `<button class="frs-btn sm" type="button" data-act="up" data-i="${i}" title="Move up"${i === 0 ? ' disabled' : ''}>▲</button><button class="frs-btn sm" type="button" data-act="down" data-i="${i}" title="Move down"${i === last ? ' disabled' : ''}>▼</button>`;
+    if (r.edit) {
+      const inp = (f, c, ph, type) => `<input class="${(c + cls(i, f)).trim()}" data-i="${i}" data-f="${f}" type="${type || 'text'}" value="${frShEsc(r[f])}" placeholder="${ph}" spellcheck="false"${tip(i, f)}${c === 'num' ? ' inputmode="decimal"' : ''}>`;
+      h += `<tr class="frs-editing" data-row="${i}"><td>${i + 1}</td><td>${inp('pos', '', 'e.g. TA')}</td><td>${inp('lines', '', 'e.g. L4, L6 (blank = any)')}</td><td>${inp('from', '', '', 'date')}</td><td>${inp('to', '', '', 'date')}</td><td>${inp('total', 'num', '10.5')}</td><td>${inp('brk', 'num', '1')}</td><td>${inp('hand', 'num', '0')}</td>`
+        + `<td class="num frs-prod${prodBad ? ' bad' : ''}" data-prod="${i}">${frShiftFmtProd(prod)}</td><td class="frs-act">${order}<button class="frs-btn sm" type="button" data-act="done" data-i="${i}">Done</button><button class="frs-btn sm danger" type="button" data-act="del" data-i="${i}">Delete</button></td></tr>`;
+    } else {
+      h += `<tr data-row="${i}"><td>${i + 1}</td><td><b>${frShEsc(r.pos)}</b></td><td>${String(r.lines).trim() ? frShEsc(r.lines) : mute('Any line')}</td><td>${frShEsc(frLrFmtDate(r.from, mute('Beginning')))}</td><td>${frShEsc(frLrFmtDate(r.to, '')) || mute('No end')}</td><td class="num">${frShEsc(r.total)}</td><td class="num">${frShEsc(r.brk)}</td><td class="num">${frShEsc(r.hand)}</td>`
+        + `<td class="num frs-prod${prodBad ? ' bad' : ''}">${frShiftFmtProd(prod)}</td><td class="frs-act">${order}<button class="frs-btn sm" type="button" data-act="edit" data-i="${i}">Edit</button><button class="frs-btn sm danger" type="button" data-act="del" data-i="${i}">Delete</button></td></tr>`;
+    }
+  });
+  if (!shown) h += `<tr><td colspan="10" class="frs-empty">${FR.lrRows.length ? 'No rule matches the filter.' : 'No rules defined — every position uses the tables above. Click “+ Add rule”.'}</td></tr>`;
+  tbl.innerHTML = h + '</tbody>';
+}
+function frLrCommit() {
+  const errs = frLrValidate(FR.lrRows);
+  if (errs.some(e => Object.keys(e).length)) {
+    FR.lrRows.forEach((r, i) => { if (Object.keys(errs[i]).length) r.edit = true; });
+    el('frLrFilter').value = ''; frLrRender();
+    frLrMsg('Not saved — fix the highlighted fields (hover a field to see why).', true);
+    return false;
+  }
+  FR.cfg.lineRules = frLrSerialize(FR.lrRows);
+  const ok = frCfgSave(FR.cfg);   // also activates the rules for the other tabs
+  FR.lrRows.forEach(r => { r.edit = false; });
+  frLrSetDirty(false); frLrRender();
+  frLrMsg(ok ? 'Saved. The rules now apply to all tabs — re-run a report to refresh its results.' : 'Could not save in this browser; the rules apply to this session only.', !ok);
+  return true;
+}
+function frLrInit() {
+  const tbl = el('frLrTbl'); if (!tbl || tbl.dataset.bound) return; tbl.dataset.bound = '1';
+  tbl.addEventListener('input', ev => {
+    const t = ev.target; if (!t.dataset || t.dataset.f === undefined) return;
+    const i = +t.dataset.i, r = FR.lrRows[i]; if (!r) return;
+    r[t.dataset.f] = t.value; frLrSetDirty(true); frLrMsg('');
+    const errs = frLrValidate(FR.lrRows), row = t.closest('tr');
+    row.querySelectorAll('input[data-f]').forEach(inp => { const m = errs[i][inp.dataset.f]; inp.classList.toggle('bad', !!m); if (m) inp.title = m; else inp.removeAttribute('title'); });
+    const pc = row.querySelector('[data-prod]'), pv = frShiftProd(r); if (pc) { pc.textContent = frShiftFmtProd(pv); pc.classList.toggle('bad', pv !== null && pv <= 0); }
+  });
+  tbl.addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-act]'); if (!b || b.disabled) return;
+    const i = +b.dataset.i, r = FR.lrRows[i], act = b.dataset.act; if (!r) return;
+    if (act === 'edit') { r.edit = true; frLrRender(); const f = tbl.querySelector(`input[data-i="${i}"][data-f="total"]`); if (f) { f.focus(); f.select(); } }
+    else if (act === 'done') {
+      if (Object.keys(frLrValidate(FR.lrRows)[i]).length) { frLrMsg('Fix the highlighted fields before closing this row.', true); frLrRender(); return; }
+      r.edit = false; frLrMsg(''); frLrRender();
+    } else if (act === 'up' || act === 'down') {
+      const j = act === 'up' ? i - 1 : i + 1; if (j < 0 || j >= FR.lrRows.length) return;
+      [FR.lrRows[i], FR.lrRows[j]] = [FR.lrRows[j], FR.lrRows[i]]; frLrSetDirty(true); frLrMsg(''); frLrRender();
+    } else if (act === 'del') {
+      if (!confirm(`Delete rule ${i + 1} (${(r.pos || '').trim() || 'new row'})?\nThis only takes effect after “Save changes”.`)) return;
+      FR.lrRows.splice(i, 1); frLrSetDirty(true); frLrMsg(''); frLrRender();
+    }
+  });
+  el('frLrAdd').addEventListener('click', () => {
+    el('frLrFilter').value = '';
+    FR.lrRows.push({ pos: '', lines: '', from: '', to: '', total: '8.5', brk: '0', hand: '30', edit: true });
+    frLrSetDirty(true); frLrMsg(''); frLrRender();
+    const w = tbl.parentElement; w.scrollTop = w.scrollHeight;
+    const f = tbl.querySelector(`input[data-i="${FR.lrRows.length - 1}"][data-f="pos"]`); if (f) f.focus();
+  });
+  el('frLrSave').addEventListener('click', frLrCommit);
+  el('frLrDiscard').addEventListener('click', () => { if (FR.lrDirty && !confirm('Discard all unsaved rule changes?')) return; frLrLoad(FR.cfg.lineRules); frLrMsg('Changes discarded.'); });
+  el('frLrFilter').addEventListener('input', frLrRender);
+}
 function frFillSettings() {
   const c = FR.cfg;
   FR_SCHEMA.forEach(r => { if (r.length === 1) return; const e = el('frc_' + r[0]); if (!e) return; e.value = r[2] === 'yn' ? (c[r[0]] ? '1' : '0') : String(c[r[0]]); });
   /* grouping select holds a word, not a number */
-  el('frCfgRest').value = c.restCodes; el('frCfgWorkedRest').value = c.workedRestCodes; el('frCfgLeave').value = c.leaveCodes; el('frCfgWork').value = c.workCodes; el('frCfgTrain').value = c.trainingCodes; el('frCfgShift').value = c.shiftRef; el('frCfgDept').value = c.deptMap;
+  el('frCfgRest').value = c.restCodes; el('frCfgWorkedRest').value = c.workedRestCodes; el('frCfgLeave').value = c.leaveCodes; el('frCfgWork').value = c.workCodes; el('frCfgTrain').value = c.trainingCodes; frShiftLoad(c.shiftRef); frDeptLoad(c.deptMap); frLrLoad(c.lineRules);
 }
 function frReadSettings() {
   const c = Object.assign({}, FR.cfg);
@@ -9684,7 +10142,7 @@ function frReadSettings() {
     if (typeof r[2] === 'number') v = Math.min(r[3], Math.max(r[2], Math.round(v)));
     c[k] = v;
   });
-  c.restCodes = el('frCfgRest').value; c.workedRestCodes = el('frCfgWorkedRest').value; c.leaveCodes = el('frCfgLeave').value; c.workCodes = el('frCfgWork').value; c.trainingCodes = el('frCfgTrain').value; c.shiftRef = el('frCfgShift').value; c.deptMap = el('frCfgDept').value;
+  c.restCodes = el('frCfgRest').value; c.workedRestCodes = el('frCfgWorkedRest').value; c.leaveCodes = el('frCfgLeave').value; c.workCodes = el('frCfgWork').value; c.trainingCodes = el('frCfgTrain').value; c.shiftRef = FR.cfg.shiftRef; c.deptMap = FR.cfg.deptMap; c.lineRules = FR.cfg.lineRules;
   if (c.warnConsecFrom > c.maxConsec) c.warnConsecFrom = c.maxConsec;
   if (c.nightPriorityWeeks < c.nightFlagWeeks) c.nightPriorityWeeks = c.nightFlagWeeks;
   return c;
@@ -9764,6 +10222,12 @@ function frApplyPreset() {
 }
 
 async function frGenerate() {
+  // the report must use the latest saved working-hours table: offer to save pending edits first
+  if (FR.shiftDirty || FR.deptDirty || FR.lrDirty) {
+    if (confirm('The working-hours tables have unsaved changes.\n\nOK = save them and use them for this report\nCancel = use the last saved values')) {
+      if ((FR.shiftDirty && !frShiftCommit()) || (FR.deptDirty && !frDeptCommit()) || (FR.lrDirty && !frLrCommit())) { frSetStatus('Changes were not saved — fix the highlighted fields first.', 'error'); return; }
+    }
+  }
   const seq = ++FR.seq; let crit;
   try { crit = frCriteria(); } catch (e) { frSetStatus(e.message, 'error'); return; }
   const cfg = FR.cfg, comp = frCompile(cfg), fx = new Date(crit.fromMs), ext0 = Math.min(crit.fromMs - cfg.lookbackDays * FR_DAY, Date.UTC(fx.getUTCFullYear(), fx.getUTCMonth(), 1)),
@@ -10025,11 +10489,11 @@ async function frExport() {
 
 (function frInit() {
   if (!el('frCard')) return;
-  frBuildSettings();
+  frBuildSettings(); frShiftInit(); frDeptInit(); frLrInit();
   el('frPreset').addEventListener('change', frApplyPreset);
   ['frStart', 'frEnd'].forEach(i => el(i).addEventListener('input', () => { el('frPreset').value = 'custom'; }));
   el('frGo').addEventListener('click', frGenerate); el('frReset').addEventListener('click', frResetFilters); el('frExport').addEventListener('click', frExport);
-  el('frSaveCfg').addEventListener('click', () => { FR.cfg = frReadSettings(); const ok = frCfgSave(FR.cfg); frFillSettings(); el('frCfgMsg').textContent = ok ? 'Saved. Click “Generate dashboard” to apply.' : 'Could not save in this browser; settings apply to this session only.'; });
+  el('frSaveCfg').addEventListener('click', () => { if ((FR.shiftDirty && !frShiftCommit()) || (FR.deptDirty && !frDeptCommit()) || (FR.lrDirty && !frLrCommit())) { el('frCfgMsg').textContent = 'Not saved — fix the highlighted table fields first.'; return; } FR.cfg = frReadSettings(); const ok = frCfgSave(FR.cfg); frFillSettings(); el('frCfgMsg').textContent = ok ? 'Saved. Click “Generate dashboard” to apply.' : 'Could not save in this browser; settings apply to this session only.'; });
   el('frResetCfg').addEventListener('click', () => { FR.cfg = Object.assign({}, FR_DEFAULTS); frCfgSave(FR.cfg); frFillSettings(); el('frCfgMsg').textContent = 'Defaults restored. Click “Generate dashboard” to apply.'; });
   ['frStaff', 'frName'].forEach(i => el(i).addEventListener('input', () => { if (FR.res.length) { FR.open = null; frRender(); } }));
   ['frDept', 'frLine', 'frPos', 'frRisk'].forEach(i => el(i).addEventListener('change', () => { if (FR.res.length) { FR.open = null; frRender(); } }));

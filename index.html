@@ -8579,7 +8579,7 @@ function nsSupplementWorkbook() {
 function nsSupplementOt() {
   const out = [];
   try {
-    const combined = getCombinedMasterLookup();
+    const combined = { map: frRosterMap() };   // Operations + saved Maintenance batches (read-only here)
     combined.map.forEach((v, key) => {
       const sep = key.lastIndexOf('||'); const dateMs = Number(key.slice(sep + 2)); if (sep < 0 || !isFinite(dateMs)) return;
       const disp = typeof v.dispatched === 'string' ? v.dispatched : '', duty = nsDutyOf(disp);
@@ -8626,7 +8626,7 @@ async function nsLoadSchedule() {
   const codeMap = new Map();
   const bump = (code, night) => { const k = nsCodeKey(code); if (!k) return; const o = codeMap.get(k) || { code: k, night: 0 }; if (night) o.night++; codeMap.set(k, o); };
   all.forEach(a => bump(a.duty, a.cls.night));
-  try { getCombinedMasterLookup().map.forEach(v => { if (v && typeof v.dispatched === 'string') bump(v.dispatched, false); }); } catch (e) { /* optional */ }
+  try { frRosterMap().forEach(v => { if (v && typeof v.dispatched === 'string') bump(v.dispatched, false); }); } catch (e) { /* optional */ }
   try {
     if (typeof utWorkbook !== 'undefined' && utWorkbook) {
       const ws = utWorkbook.Sheets[utSheetName];

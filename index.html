@@ -2433,6 +2433,7 @@ main>.app-tabs>*{flex-shrink:0 !important;}
         <div class="table-wrap"><table><thead><tr><th>Upload</th><th>Saved on</th><th>Punches</th><th>Covers</th><th></th></tr></thead><tbody id="bvhBatchBody"></tbody></table></div>
       </div>
       <div class="bvh-msg" id="bvhMsg"></div>
+      <div class="bvh-msg warn" id="bvhCheck" style="white-space:pre-line"></div>
       <div class="bvh-msg" id="sbSyncMsg"></div>
       <p class="bvh-note">When OT Report Analysis finds a day with no valid biometric record, it also searches this history (merged with the report currently loaded) before keeping the finding. The history lives only in this browser and on this device — clearing site data deletes it, so export a backup regularly.</p>
     </div>
@@ -3361,10 +3362,42 @@ async function bvhRefreshCard() {
     }));
   } catch (e) { box.textContent = 'The biometric history could not be read: ' + e.message; }
 }
+// Month-end upload safeguards (informational only — never changes the stored punches or any validation rule).
+async function bvhIntegrityCheck(r, fileName) {
+  const box = el('bvhCheck'); if (!box) return;
+  const notes = [];
+  try {
+    if (r.total > 0 && r.added === 0) notes.push('Duplicate upload: all ' + r.total.toLocaleString() + ' punches in this file were already stored, so nothing new was added. This file (or the same period) was uploaded before.');
+    else {
+      const prev = (await bvhBatches()).filter(b => b.id !== r.batchId && b.punches === r.total && (b.file || '') === (fileName || ''));
+      if (prev.length) notes.push('Possible duplicate: a report named "' + fileName + '" with the same number of punches (' + r.total.toLocaleString() + ') was already saved earlier. Check that you did not upload the same file twice.');
+    }
+    if (r.minTs != null && r.maxTs != null) {
+      const d0 = bvDayKey(r.minTs), d1 = bvDayKey(r.maxTs), nDays = Math.round((d1 - d0) / BV_DAY) + 1;
+      if (nDays >= 2 && nDays <= 400) {
+        const all = await bvhLoadRange(d0, d1 + BV_DAY - 1);
+        const perDay = new Map();
+        all.forEach(x => { const k = bvDayKey(x.ts); if (!perDay.has(k)) perDay.set(k, new Set()); perDay.get(k).add(x.id); });
+        const counts = [...perDay.values()].map(v => v.size).sort((x, y) => x - y);
+        const median = counts.length ? counts[Math.floor(counts.length / 2)] : 0;
+        const none = [], low = [];
+        for (let d = d0; d <= d1; d += BV_DAY) {
+          const c = perDay.has(d) ? perDay.get(d).size : 0;
+          if (c === 0) none.push(d); else if (nDays >= 7 && median >= 20 && c < median * 0.25) low.push(bvFmtDate(d) + ' (' + c + ' staff)');
+        }
+        const lst = a => a.slice(0, 10).map(x => typeof x === 'number' ? bvFmtDate(x) : x).join(', ') + (a.length > 10 ? ' … +' + (a.length - 10) + ' more' : '');
+        if (none.length) notes.push('Missing days: no punches at all for ' + none.length + ' day' + (none.length === 1 ? '' : 's') + ' between ' + bvFmtDate(d0) + ' and ' + bvFmtDate(d1) + ': ' + lst(none) + '. Check the export covered the whole month.');
+        if (low.length) notes.push('Unusually low days: far fewer staff than normal on ' + lst(low) + '. The export may be incomplete for these dates.');
+      }
+    }
+  } catch (e) { /* the check is optional */ }
+  box.textContent = notes.length ? 'Upload checks:\n• ' + notes.join('\n• ') : '';
+}
 async function bvhAutoSave(res) {
   if (!BVH.available || !el('bvhAuto').checked || !res.stats.usableRecords) return;
   try {
     const r = await bvhSaveResult(res, res.fileName);
+    await bvhIntegrityCheck(r, res.fileName);
     bvhMsg(`Saved to history: ${r.added.toLocaleString()} new punch${r.added === 1 ? '' : 'es'}${r.refreshed ? `, ${r.refreshed.toLocaleString()} already stored (not duplicated)` : ''}.`, 'ok');
   } catch (e) { bvhMsg('The report was processed but could not be saved to the history: ' + e.message, 'error'); }
   bvhRefreshCard(); if (analysis) otUpdateBvBanner();

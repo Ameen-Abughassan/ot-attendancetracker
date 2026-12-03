@@ -10184,16 +10184,26 @@ function frCardDefs() {
 }
 
 // ---- data collection ------------------------------------------------------------------------
+// Roster source for the Fatigue report = Operations OT History (+ live Operations roster) PLUS the saved Maintenance OT batches
+// (and a Maintenance roster analysed in this session). getCombinedMasterLookup() deliberately stays Operations-only so that
+// Maintenance never reaches the Overview, Claims or Payslips; the Fatigue report reads Maintenance here, read-only.
+function frRosterMap() {
+  const combined = getCombinedMasterLookup();
+  const map = new Map(combined.map);
+  try { maintHistoryMap.forEach((v, k) => map.set(k, v)); } catch (e) { /* none saved */ }
+  try { if (otMasterReference && OT_DEPT === 'maint') otMasterReference.map.forEach((v, k) => map.set(k, v)); } catch (e) { /* no live Maintenance roster */ }
+  return map;
+}
 function frCollectOt(ext0, to) {
-  const rows = []; let combined; try { combined = getCombinedMasterLookup(); } catch (e) { return rows; }
-  combined.map.forEach((v, key) => {
+  const rows = []; let rmap; try { rmap = frRosterMap(); } catch (e) { return rows; }
+  rmap.forEach((v, key) => {
     const sep = key.lastIndexOf('||'); const dateMs = Number(key.slice(sep + 2)); if (sep < 0 || !isFinite(dateMs) || dateMs < ext0 || dateMs > to) return;
     rows.push({ id: key.slice(0, sep), sap: v.sap, name: v.name || '', line: v.line || '', position: v.position || '', dateMs, dispatched: typeof v.dispatched === 'string' ? v.dispatched : '', otMin: typeof v.minutes === 'number' ? v.minutes : 0 });
   });
   return rows;
 }
 function frRosterSpan() {
-  let mn = null, mx = null, staff = new Set(); try { getCombinedMasterLookup().map.forEach((v, key) => { const sep = key.lastIndexOf('||'); const d = Number(key.slice(sep + 2)); if (!isFinite(d)) return; staff.add(key.slice(0, sep)); if (mn === null || d < mn) mn = d; if (mx === null || d > mx) mx = d; }); } catch (e) {}
+  let mn = null, mx = null, staff = new Set(); try { frRosterMap().forEach((v, key) => { const sep = key.lastIndexOf('||'); const d = Number(key.slice(sep + 2)); if (!isFinite(d)) return; staff.add(key.slice(0, sep)); if (mn === null || d < mn) mn = d; if (mx === null || d > mx) mx = d; }); } catch (e) {}
   return { mn, mx, staff: staff.size };
 }
 function frCriteria() {

@@ -138,6 +138,14 @@
   .holiday-field input[type=date]:focus{outline:none;border-color:var(--purple);box-shadow:0 0 0 3px rgba(124,58,237,.10);}
   .holiday-badge{font-family:var(--mono);font-size:10px;font-weight:600;padding:6px 10px;border-radius:999px;border:1px solid #dbe4ee;background:#f8fafc;color:var(--ink-faint);white-space:nowrap;}
   .holiday-badge.active{color:#5b21b6;border-color:#ddd6fe;background:var(--purple-soft);}
+  .dc-extra-wrap{flex-basis:100%;display:flex;flex-direction:column;gap:6px;align-items:flex-start;position:relative;z-index:1;}
+  .dc-extra{display:flex;flex-direction:column;gap:6px;width:100%;}
+  .dc-slot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .dc-slot label{font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#7c74a1;}
+  .dc-slot input[type=date]{font-family:var(--mono);font-size:11.5px;background:#fff;border:1px solid #ddd6fe;border-radius:8px;padding:6px 8px;color:#3d2e6b;}
+  .dc-slot .dc-del,.dc-add{font-size:11.5px;font-weight:600;border:1px dashed #c4b5fd;background:transparent;color:#5b21b6;border-radius:8px;padding:5px 10px;cursor:pointer;}
+  .dc-slot .dc-del{border-style:solid;border-color:#e2e8f0;color:#64748b;}
+  .dc-add:hover,.dc-slot .dc-del:hover{background:#f5f3ff;}
   .rule-pill.eid{background:var(--purple-soft);color:#5b21b6;border-color:#ddd6fe;}
   .rule-pill.ramadan{background:var(--green-soft);color:#15803d;border-color:#bbf7d0;}
 
@@ -1562,6 +1570,10 @@ main>.app-tabs>*{flex-shrink:0 !important;}
       </div>
     </div>
     <span class="ramadan-badge" id="ramadanBadge">Not configured</span>
+    <div class="dc-extra-wrap">
+      <div class="dc-extra" id="xr_host_ramadan"></div>
+      <button type="button" class="dc-add" data-dc-add="ramadan">+ Add another year / period</button>
+    </div>
   </div>
 
   <div class="holiday-panel">
@@ -2795,17 +2807,30 @@ function parseIsoDate(s) {
   if (!m) return null;
   return Date.UTC(+m[1], +m[2]-1, +m[3]);
 }
+// Every setting (Ramadan, each holiday) can hold several date ranges — one per year/period. The original Start/End
+// fields are range #1; "+ Add another year / period" adds more (see the block after dateCfgApply). A date counts when it
+// falls inside ANY valid range of that setting. range.start/range.end still describe the first range (compatibility).
+function dcRangesFor(settingKey, startId, endId) {
+  const out = [];
+  const add = (sId, eId) => { const e0 = document.getElementById(sId), e1 = document.getElementById(eId); if (!e0 || !e1) return;
+    const a = parseIsoDate(e0.value), b = parseIsoDate(e1.value); if (a !== null && b !== null && a <= b) out.push({ start: a, end: b }); };
+  add(startId, endId);
+  try { JSON.parse(localStorage.getItem('otValidator.extra.slots') || '[]').forEach(k => { if (k.split('#')[0] === settingKey) { const ids = dcSlotIds(k); add(ids.startId, ids.endId); } }); } catch (e) { /* no extra ranges */ }
+  return out;
+}
+function dcInAny(ms, range) { return !!range && (range.all || [range]).some(r => ms >= r.start && ms <= r.end); }
 function getRamadanRange() {
-  const start = parseIsoDate(el('ramadanStart').value);
-  const end = parseIsoDate(el('ramadanEnd').value);
-  if (start === null || end === null || start > end) return null;
-  return { start, end };
+  const all = dcRangesFor('ramadan', 'ramadanStart', 'ramadanEnd');
+  return all.length ? { start: all[0].start, end: all[0].end, all } : null;
 }
 function isDateInRamadan(dateStr, range) {
   if (!range) return false;
   const d = parseRosterDate(dateStr);
   if (d === null) return false;
-  return d >= range.start && d <= range.end;
+  return dcInAny(d, range);
+}
+function dcBadgeText(all, mainStart, mainEnd) {
+  return all.length > 1 ? `Active · ${all.length} ranges` : `Active ${mainStart} → ${mainEnd}`;
 }
 function isReligionIS(raw) {
   return typeof raw === 'string' && raw.trim().toUpperCase() === 'IS';
@@ -2817,7 +2842,7 @@ function updateRamadanBadge() {
     badge.textContent = 'Not configured';
     badge.classList.remove('active');
   } else {
-    badge.textContent = `Active ${el('ramadanStart').value} → ${el('ramadanEnd').value}`;
+    badge.textContent = dcBadgeText(range.all, el('ramadanStart').value, el('ramadanEnd').value);
     badge.classList.add('active');
   }
 }
@@ -2854,10 +2879,8 @@ function holidayStorageKey(id, which) { return `otValidator.holiday.${id}.${whic
 })();
 
 function getHolidayRange(id) {
-  const start = parseIsoDate(el(`holiday_${id}_start`).value);
-  const end = parseIsoDate(el(`holiday_${id}_end`).value);
-  if (start === null || end === null || start > end) return null;
-  return { start, end };
+  const all = dcRangesFor('holiday.' + id, `holiday_${id}_start`, `holiday_${id}_end`);
+  return all.length ? { start: all[0].start, end: all[0].end, all } : null;
 }
 // Returns { eidElfitr: range|null, eidAldah: range|null, ... }
 function getHolidayRanges() {
@@ -2872,7 +2895,7 @@ function matchHoliday(dateStr, ranges) {
   if (d === null) return null;
   for (const h of HOLIDAY_TYPES) {
     const r = ranges[h.id];
-    if (r && d >= r.start && d <= r.end) return h.label;
+    if (r && dcInAny(d, r)) return h.label;
   }
   return null;
 }
@@ -2883,7 +2906,7 @@ function updateHolidayBadge(id) {
     badge.textContent = 'Not configured';
     badge.classList.remove('active');
   } else {
-    badge.textContent = `Active ${el(`holiday_${id}_start`).value} → ${el(`holiday_${id}_end`).value}`;
+    badge.textContent = dcBadgeText(range.all, el(`holiday_${id}_start`).value, el(`holiday_${id}_end`).value);
     badge.classList.add('active');
   }
 }
@@ -2903,6 +2926,10 @@ function renderHolidayRows() {
         </div>
       </div>
       <span class="holiday-badge" id="holiday_${h.id}_badge">Not configured</span>
+      <div class="dc-extra-wrap">
+        <div class="dc-extra" id="xr_host_holiday.${h.id}"></div>
+        <button type="button" class="dc-add" data-dc-add="holiday.${h.id}">+ Add another year / period</button>
+      </div>
     </div>
   `).join('');
 }
@@ -2972,7 +2999,11 @@ function dateCfgDefs() {
     .concat(HOLIDAY_TYPES.map(h => ({
       key: 'holiday.' + h.id, startId: `holiday_${h.id}_start`, endId: `holiday_${h.id}_end`,
       startLs: holidayStorageKey(h.id, 'start'), endLs: holidayStorageKey(h.id, 'end'), refresh: () => updateHolidayBadge(h.id)
-    })));
+    })))
+    .concat(dcSlotKeys().map(k => { const ids = dcSlotIds(k), ls = dcSlotLs(k), setting = k.split('#')[0];
+      return { key: k, startId: ids.startId, endId: ids.endId, startLs: ls.startLs, endLs: ls.endLs,
+        refresh: () => { const a = document.getElementById(ids.startId), b = document.getElementById(ids.endId), row = document.getElementById(ids.rowId);
+          if (row && a && b && (a.value || b.value)) row.style.display = ''; dcSettingRefresh(setting); } }; }));
 }
 function dateCfgPending() { try { return new Set(JSON.parse(localStorage.getItem(DATE_CFG_PENDING_KEY) || '[]')); } catch (e) { return new Set(); } }
 function dateCfgSavePending(set) { try { localStorage.setItem(DATE_CFG_PENDING_KEY, JSON.stringify([...set])); } catch (e) {} }
@@ -2987,6 +3018,66 @@ function dateCfgApply(def, start, end) {
   try { localStorage.setItem(def.startLs, start || ''); localStorage.setItem(def.endLs, end || ''); } catch (e) {}
   def.refresh();
 }
+
+// --- Extra date ranges (additional years / periods) --------------------------------------------------------
+// Each extra range is a "slot" with its own cloud key  <setting>#<n>  (e.g. ramadan#1, holiday.eidElfitr#1) in the same
+// ot_date_config table, so it syncs exactly like the original fields. A removed slot is only cleared + hidden (not
+// deleted) so the cleared value reaches the cloud and nobody pulls the old range back.
+const DC_SLOTS_KEY = 'otValidator.extra.slots';
+function dcSlotKeys() { try { return JSON.parse(localStorage.getItem(DC_SLOTS_KEY) || '[]'); } catch (e) { return []; } }
+function dcSaveSlotKeys(a) { try { localStorage.setItem(DC_SLOTS_KEY, JSON.stringify(a)); } catch (e) {} }
+function dcSlotIds(k) { const b = 'xr_' + k.replace(/[^A-Za-z0-9]/g, '_'); return { startId: b + '_start', endId: b + '_end', rowId: b + '_row' }; }
+function dcSlotLs(k) { return { startLs: 'otValidator.extra.' + k + '.start', endLs: 'otValidator.extra.' + k + '.end' }; }
+function dcSettingRefresh(setting) { if (setting === 'ramadan') updateRamadanBadge(); else if (setting.indexOf('holiday.') === 0) updateHolidayBadge(setting.slice(8)); }
+function dcSlotRender(k, start, end, visible) {
+  const setting = k.split('#')[0], ids = dcSlotIds(k), host = document.getElementById('xr_host_' + setting);
+  if (!host) return false;
+  let row = document.getElementById(ids.rowId);
+  if (!row) {
+    row = document.createElement('div'); row.className = 'dc-slot'; row.id = ids.rowId;
+    row.innerHTML = '<label for="' + ids.startId + '">Start</label><input type="date" id="' + ids.startId + '"><label for="' + ids.endId + '">End</label><input type="date" id="' + ids.endId + '"><button type="button" class="dc-del">✕ Remove</button>';
+    host.appendChild(row);
+    const ls = dcSlotLs(k);
+    [ids.startId, ids.endId].forEach((id, i) => document.getElementById(id).addEventListener('change', () => {
+      try { localStorage.setItem(i ? ls.endLs : ls.startLs, document.getElementById(id).value); } catch (e) {}
+      dcSettingRefresh(setting); dateCfgTouch(k);
+    }));
+    row.querySelector('.dc-del').addEventListener('click', () => {
+      document.getElementById(ids.startId).value = ''; document.getElementById(ids.endId).value = '';
+      try { localStorage.setItem(ls.startLs, ''); localStorage.setItem(ls.endLs, ''); } catch (e) {}
+      row.style.display = 'none'; dcSettingRefresh(setting); dateCfgTouch(k);
+    });
+  }
+  if (start !== undefined) document.getElementById(ids.startId).value = start || '';
+  if (end !== undefined) document.getElementById(ids.endId).value = end || '';
+  row.style.display = visible ? '' : 'none';
+  return true;
+}
+function dcSlotAdd(setting) {
+  const keys = dcSlotKeys();
+  // reuse a cleared (hidden) slot of this setting before creating a new one
+  let k = keys.find(x => x.split('#')[0] === setting && !(document.getElementById(dcSlotIds(x).startId) || {}).value && !(document.getElementById(dcSlotIds(x).endId) || {}).value);
+  if (!k) { const n = keys.filter(x => x.split('#')[0] === setting).reduce((m, x) => Math.max(m, +x.split('#')[1] || 0), 0) + 1; k = setting + '#' + n; keys.push(k); dcSaveSlotKeys(keys); }
+  if (dcSlotRender(k, '', '', true)) { const i = document.getElementById(dcSlotIds(k).startId); if (i) i.focus(); }
+}
+// slots created by someone else (cloud) appear here too
+window.dateCfgEnsureSlots = function (cloudRows) {
+  const keys = dcSlotKeys(); let changed = false;
+  (cloudRows || []).forEach(r => {
+    if (!/^(ramadan|holiday\.[A-Za-z0-9]+)#\d+$/.test(r.key) || !(r.start_date || r.end_date)) return;
+    if (!keys.includes(r.key)) { keys.push(r.key); changed = true; }
+    if (!document.getElementById(dcSlotIds(r.key).startId)) dcSlotRender(r.key, undefined, undefined, true);
+  });
+  if (changed) dcSaveSlotKeys(keys);
+};
+(function initExtraRanges() {
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dc-add]'); if (b) dcSlotAdd(b.getAttribute('data-dc-add')); });
+  dcSlotKeys().forEach(k => {
+    const ls = dcSlotLs(k); let a = '', b = ''; try { a = localStorage.getItem(ls.startLs) || ''; b = localStorage.getItem(ls.endLs) || ''; } catch (e) {}
+    dcSlotRender(k, a, b, !!(a || b));
+  });
+  updateRamadanBadge(); HOLIDAY_TYPES.forEach(h => updateHolidayBadge(h.id));
+})();
 
 dropzone.addEventListener('click', () => fileInput.click());
 ['dragover','dragenter'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('drag'); }));
@@ -8201,7 +8292,7 @@ function utbApplyAdjustments() {
     r.fixedMin = base;
     if (base === null || base === undefined) return;
     let req = base; const why = [];
-    if (range && r.dateMs >= range.start && r.dateMs <= range.end && isReligionIS(r.religion || rel.get(String(r.id)))) {
+    if (range && dcInAny(r.dateMs, range) && isReligionIS(r.religion || rel.get(String(r.id)))) {
       if (UTB_RAMADAN_IS_MIN < req) { req = UTB_RAMADAN_IS_MIN; why.push('Ramadan — IS staff work ' + minutesToTotalHHMM(UTB_RAMADAN_IS_MIN)); nRam++; }
     }
     if (bf.has(String(normalizeEmployeeKey(r.id)))) {
@@ -8225,7 +8316,7 @@ function utbApplyAdjustments() {
   });
   const note = el('utbAdjNote');
   if (note) note.textContent = (bf.size ? bf.size + ' breastfeeding staff ID' + (bf.size === 1 ? '' : 's') + ' entered' + (rows.length ? ' (' + bfSeen.size + ' in this report)' : '') + '. ' : '')
-    + (range ? 'Ramadan ' + el('ramadanStart').value + ' → ' + el('ramadanEnd').value + ' is applied to IS staff' + (rows.length ? ' (' + nRam + ' day' + (nRam === 1 ? '' : 's') + ' adjusted)' : '') + '.' : 'No Ramadan period is configured in the OT Validator tab.');
+    + (range ? 'Ramadan (' + range.all.length + ' configured period' + (range.all.length === 1 ? '' : 's') + ') is applied to IS staff' + (rows.length ? ' (' + nRam + ' day' + (nRam === 1 ? '' : 's') + ' adjusted)' : '') + '.' : 'No Ramadan period is configured in the OT Validator tab.');
 }
 (function () {
   const box = el('utbBfIds'); if (!box) return;
@@ -11120,6 +11211,7 @@ const SB = (function () {
       const cr = await client.from('ot_date_config').select('key,start_date,end_date').limit(1000);
       if (cr.error) throw fail('Could not read the cloud dates', cr.error);
       const cloud = new Map(cr.data.map(r => [r.key, r]));
+      if (typeof window.dateCfgEnsureSlots === 'function') window.dateCfgEnsureSlots(cr.data);
       const defs = dateCfgDefs(), pending = dateCfgPending();
       const rows = []; let pulled = 0;
       for (const d of defs) {

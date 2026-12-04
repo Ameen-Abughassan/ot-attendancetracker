@@ -487,6 +487,7 @@ header .eyebrow{
 #tabValidator{--tab-accent:#2563eb;--tab-accent-soft:#eff6ff;--tab-accent-shadow:rgba(37,99,235,.5);}
 #tabPayslip{--tab-accent:#6d5ce7;--tab-accent-soft:#f2efff;--tab-accent-shadow:rgba(109,92,231,.5);}
 #tabUndertime{--tab-accent:#d97706;--tab-accent-soft:#fff7ed;--tab-accent-shadow:rgba(217,119,6,.5);}
+#tabDeduction{--tab-accent:#b45309;--tab-accent-soft:#fff7ed;--tab-accent-shadow:rgba(180,83,9,.5);}
 #tabClaim{--tab-accent:#7c3aed;--tab-accent-soft:#f5f3ff;--tab-accent-shadow:rgba(124,58,237,.5);}
 
 @media(max-width:980px){.trust-badge{display:none;}}
@@ -735,8 +736,8 @@ body.role-hr #bvhCard .bvh-head>.bvh-auto,body.role-hr #bvhBatches [data-del],
 body.role-hr #toilAdd,body.role-hr #toilSubImp,body.role-hr #toilPanel .toil-subtabs [data-sub="imp"],
 body.role-hr #toilPanel [data-add],body.role-hr #toilPanel [data-title],body.role-hr #toilPanel [data-void],
 body.role-hr #toilPanel [data-pdel],body.role-hr #toilPanel [data-pdelimp],body.role-hr #toilPanel [data-pdelimpall]{display:none !important;}
-body.role-hr #tabCommand,body.role-hr #tabValidator,body.role-hr #tabPayslip,body.role-hr #tabClaim,body.role-hr #tabFatigue,
-body.role-hr #ccPanel,body.role-hr #validatorPanel,body.role-hr #payslipPanel,body.role-hr #claimPanel,body.role-hr #fatiguePanel,
+body.role-hr #tabCommand,body.role-hr #tabValidator,body.role-hr #tabPayslip,body.role-hr #tabDeduction,body.role-hr #tabClaim,body.role-hr #tabFatigue,
+body.role-hr #ccPanel,body.role-hr #validatorPanel,body.role-hr #payslipPanel,body.role-hr #dedPanel,body.role-hr #claimPanel,body.role-hr #fatiguePanel,
 body.role-hr .quick-tile[data-goto="tabValidator"],body.role-hr .quick-tile[data-goto="tabClaim"],body.role-hr .quick-tile[data-goto="tabPayslip"]{display:none !important;}
 #nsCard .ns-dd{position:relative;min-width:220px;}
 #nsCard .ns-dd>summary{list-style:none;cursor:pointer;height:40px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;border:1.5px solid #cdd8e8;border-radius:10px;background:#fff;font-size:13.5px;color:#10264d;white-space:nowrap;overflow:hidden;}
@@ -1439,6 +1440,10 @@ main>.app-tabs>*{flex-shrink:0 !important;}
       <span class="tab-ico-wrap" aria-hidden="true"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg></span>
       <span class="tab-label">Payslips</span>
     </button>
+    <button class="app-tab" id="tabDeduction" data-tab="deduction" type="button" role="tab" aria-selected="false" aria-controls="dedPanel">
+      <span class="tab-ico-wrap" aria-hidden="true"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="8" y1="12" x2="16" y2="12"></line></svg></span>
+      <span class="tab-label">Deductions</span>
+    </button>
     <button class="app-tab" id="tabClaim" data-tab="claim" type="button" role="tab" aria-selected="false" aria-controls="claimPanel">
       <span class="tab-ico-wrap" aria-hidden="true"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg></span>
       <span class="tab-label">Claims</span>
@@ -1803,6 +1808,61 @@ main>.app-tabs>*{flex-shrink:0 !important;}
           <thead><tr><th>Date</th><th>Rule</th><th>Religion</th><th>Position</th><th>Dispatched Duty</th><th>Paid OT</th></tr></thead>
           <tbody id="payBody"><tr><td colspan="6" class="pay-empty">Analyze a roster to generate the payroll-ready OT statement.</td></tr></tbody>
         </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab-panel" id="dedPanel" role="tabpanel" aria-labelledby="tabDeduction">
+    <div class="payslip-intro">
+      <div>
+        <div class="eyebrow" style="color:#b45309;margin-bottom:7px">Payroll · Under Time</div>
+        <h2>Deduction Statement Generator</h2>
+        <p>Generate a PDF under time deduction statement per employee from the Under Time report. No separate calculation is done here — every figure comes from the Under Time results. Generate the Under Time report for the month first, then browse and generate the statements here.</p>
+      </div>
+      <div class="pdf-mark">PDF</div>
+    </div>
+    <div class="claim-master-banner" id="dedBanner">No Under Time results yet — open the Under Time tab and generate the report for the month first.</div>
+    <div class="payslip-controls">
+      <div class="control-field"><label for="dedEmployee">Employee</label>
+        <select id="dedEmployee" disabled><option value="">No Under Time results</option></select></div>
+      <div class="control-field"><label for="dedSearch">Search Employee</label>
+        <input type="text" id="dedSearch" placeholder="Staff ID or employee name"></div>
+      <div class="control-field"><label for="dedDateFrom">Date range <span style="font-weight:400;color:#64748b">(optional &mdash; narrows the Under Time period)</span></label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="date" id="dedDateFrom" aria-label="From date" style="flex:1;min-width:130px">
+          <span style="color:#64748b;font-size:12px">to</span>
+          <input type="date" id="dedDateTo" aria-label="To date" style="flex:1;min-width:130px">
+          <button type="button" class="btn-secondary" id="dedDateClear" style="padding:7px 12px;font-size:11px">Clear</button>
+        </div></div>
+      <div class="control-field" style="gap:12px">
+        <div style="display:flex;flex-direction:column;gap:7px"><label for="dedLine">Filter by Line</label>
+          <select id="dedLine" disabled><option value="">All Lines</option></select></div>
+        <div style="display:flex;flex-direction:column;gap:7px"><label for="dedPosition">Filter by Position</label>
+          <select id="dedPosition" disabled><option value="">All Positions</option></select></div>
+      </div>
+      <div class="control-field"><label for="dedRate">Hourly rate (SAR) <span style="font-weight:400;color:#64748b">(optional &mdash; adds a deduction amount)</span></label>
+        <input type="number" id="dedRate" min="0" step="0.01" placeholder="Leave empty to show hours only">
+        <label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:12.5px;margin-top:6px"><input type="checkbox" id="dedInclReview"> Include days flagged &ldquo;Needs Review&rdquo;</label></div>
+      <div class="payslip-actions" style="grid-column:1/-1">
+        <button class="btn-secondary" id="dedRefreshBtn">↻ Refresh from Under Time</button>
+        <button class="btn-secondary" id="dedPreviewBtn" disabled>👁 Preview Statement</button>
+        <button class="btn-primary" id="dedGenBtn" disabled>▣ Generate Employee PDF</button>
+        <button class="btn-secondary" id="dedAllBtn" disabled>▣ Generate All (one PDF)</button>
+        <button class="btn-secondary" id="dedZipBtn" disabled>⇩ Download All (Separate PDFs, ZIP)</button>
+        <button class="btn-secondary" id="dedXlsBtn" disabled>↓ Download Deductions Excel</button>
+      </div>
+    </div>
+    <div class="pay-summary">
+      <div class="pay-stat"><div class="v" id="dedEmpCount">0</div><div class="k">Employees with under time</div></div>
+      <div class="pay-stat"><div class="v" id="dedDayCount">0</div><div class="k">Under time days</div></div>
+      <div class="pay-stat"><div class="v" id="dedTotal">00:00</div><div class="k">Total under time (hh:mm)</div></div>
+      <div class="pay-stat"><div class="v" id="dedAmount">—</div><div class="k">Total deduction (SAR)</div></div>
+    </div>
+    <div class="payslip-table-card">
+      <div class="payslip-table-head"><h3 id="dedTableTitle">Under Time Details</h3><span id="dedTableMeta">No Under Time results</span></div>
+      <div class="table-wrap" style="border:0;border-radius:0;max-height:560px">
+        <table id="dedTable"><thead><tr><th>Date</th><th>Scheduled</th><th>Punch-in</th><th>Punch-out</th><th>Required</th><th>Actual</th><th>Under Time</th></tr></thead>
+          <tbody id="dedBody"><tr><td colspan="7" class="pay-empty">Generate the Under Time report first.</td></tr></tbody></table>
       </div>
     </div>
   </section>
@@ -5193,6 +5253,7 @@ async function downloadPayrollExcel() {
 el('tabValidator').addEventListener('click',()=>switchTab('validator'));
 el('tabMaintenance').addEventListener('click',()=>switchTab('maintenance'));
 el('tabPayslip').addEventListener('click',()=>switchTab('payslip'));
+el('tabDeduction').addEventListener('click',()=>switchTab('deduction'));
 el('tabUndertime').addEventListener('click',()=>switchTab('undertime'));
 el('tabNight').addEventListener('click',()=>switchTab('night'));
 el('tabFatigue').addEventListener('click',()=>switchTab('fatigue'));
@@ -5236,9 +5297,9 @@ function renderMaintHistory() {
     catch (err) { console.error(err); setStatus('Failed to delete batch: ' + err.message, 'error'); btn.disabled = false; btn.textContent = 'Delete'; }
   }));
 }
-const TAB_ORDER = ['command','validator','maintenance','biometric','undertime','night','fatigue','payslip','claim','toil'];
-const TAB_PANEL_ID = { command:'ccPanel', validator:'validatorPanel', maintenance:'validatorPanel', payslip:'payslipPanel', undertime:'undertimePanel', night:'nightPanel', fatigue:'fatiguePanel', claim:'claimPanel', biometric:'bvPanel', toil:'toilPanel' };
-const TAB_BTN_ID = { command:'tabCommand', validator:'tabValidator', maintenance:'tabMaintenance', payslip:'tabPayslip', undertime:'tabUndertime', night:'tabNight', fatigue:'tabFatigue', claim:'tabClaim', biometric:'tabBiometric', toil:'tabToil' };
+const TAB_ORDER = ['command','validator','maintenance','biometric','undertime','night','fatigue','payslip','deduction','claim','toil'];
+const TAB_PANEL_ID = { command:'ccPanel', validator:'validatorPanel', maintenance:'validatorPanel', payslip:'payslipPanel', deduction:'dedPanel', undertime:'undertimePanel', night:'nightPanel', fatigue:'fatiguePanel', claim:'claimPanel', biometric:'bvPanel', toil:'toilPanel' };
+const TAB_BTN_ID = { command:'tabCommand', validator:'tabValidator', maintenance:'tabMaintenance', payslip:'tabPayslip', deduction:'tabDeduction', undertime:'tabUndertime', night:'tabNight', fatigue:'tabFatigue', claim:'tabClaim', biometric:'tabBiometric', toil:'tabToil' };
 function switchTab(name){
   // Role gate: a restricted role (HR Advisor) can only ever land on its permitted tabs, whatever calls this.
   const _role = window.OTATS_ROLE;
@@ -5257,6 +5318,7 @@ function switchTab(name){
     applyDeptUI();
   }
   if (name === 'toil' && window.TOIL) setTimeout(() => window.TOIL.show(), 0);
+  if (name === 'deduction' && window.dedShow) setTimeout(() => window.dedShow(), 0);
   TAB_ORDER.forEach(key => {
     const active = key === name;
     el(TAB_PANEL_ID[key]).classList.toggle('active', TAB_PANEL_ID[key] === TAB_PANEL_ID[name]);
@@ -11476,9 +11538,9 @@ window.SB = SB;   // a top-level const is not a window property; the sign-in lay
   // ---- roles -------------------------------------------------------------------------------
   // '' = full access (Administrator and every existing role, unchanged). 'hr_advisor' = restricted.
   const ROLE_HR = 'hr_advisor', HR_TABS = ['biometric', 'toil', 'undertime'];
-  const ALL_TABS = ['command', 'validator', 'maintenance', 'biometric', 'undertime', 'night', 'fatigue', 'payslip', 'claim', 'toil'];
-  const TAB_BTN = { command: 'tabCommand', validator: 'tabValidator', maintenance: 'tabMaintenance', biometric: 'tabBiometric', undertime: 'tabUndertime', night: 'tabNight', fatigue: 'tabFatigue', payslip: 'tabPayslip', claim: 'tabClaim', toil: 'tabToil' };
-  const TAB_PANEL = { command: 'ccPanel', validator: 'validatorPanel', maintenance: 'validatorPanel', biometric: 'bvPanel', undertime: 'undertimePanel', night: 'nightPanel', fatigue: 'fatiguePanel', payslip: 'payslipPanel', claim: 'claimPanel', toil: 'toilPanel' };
+  const ALL_TABS = ['command', 'validator', 'maintenance', 'biometric', 'undertime', 'night', 'fatigue', 'payslip', 'deduction', 'claim', 'toil'];
+  const TAB_BTN = { command: 'tabCommand', validator: 'tabValidator', maintenance: 'tabMaintenance', biometric: 'tabBiometric', undertime: 'tabUndertime', night: 'tabNight', fatigue: 'tabFatigue', payslip: 'tabPayslip', deduction: 'tabDeduction', claim: 'tabClaim', toil: 'tabToil' };
+  const TAB_PANEL = { command: 'ccPanel', validator: 'validatorPanel', maintenance: 'validatorPanel', biometric: 'bvPanel', undertime: 'undertimePanel', night: 'nightPanel', fatigue: 'fatiguePanel', payslip: 'payslipPanel', deduction: 'dedPanel', claim: 'claimPanel', toil: 'toilPanel' };
   const roleKeyOf = r => String(r || '').trim().toLowerCase().replace(/[\s-]+/g, '_') === ROLE_HR ? ROLE_HR : '';
   window.OTATS_ROLE = { key: '', allowedTabs: null, defaultTab: 'command', readOnly: false };
 
@@ -12487,6 +12549,131 @@ window.SB = SB;   // a top-level const is not a window property; the sign-in lay
   window.TOIL = { show() { bind(); if (!S.loaded && !S.loading) load(); else if (Date.now() - S.lastLoad > 60000 && !S.loading) load(); else renderAll(); }, _state: S, _parse: parseWorkbook, _preview: renderImportPreview };
 })();
 
+</script>
+<script>
+// ===== Deduction Statement tab =====================================================================
+// Read-only consumer of the Under Time results (UTB.rows). It performs NO calculation of its own: every minute
+// shown comes straight from utbComputeRow. Only whole-day Under Time rows (underMin > 0) are listed.
+(function () {
+  const $ = id => document.getElementById(id);
+  const DED = { staff: [], view: [], skippedReview: 0 };
+  const fmt = m => minutesToTotalHHMM(m);
+  const money = v => (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rate = () => { const v = parseFloat($('dedRate').value); return isFinite(v) && v > 0 ? v : 0; };
+  const dayMs = v => v ? Date.parse(v + 'T00:00:00Z') : null;
+  const pad = n => String(n).padStart(2, '0');
+
+  function load() {
+    const incl = $('dedInclReview').checked, map = new Map(); DED.skippedReview = 0;
+    (UTB.rows || []).forEach(r => {
+      if (!(r.underMin > 0)) return;
+      if (r.review && !incl) { DED.skippedReview++; return; }
+      if (!map.has(r.id)) map.set(r.id, { id: r.id, name: r.name || '', position: r.position || '', line: r.line || '', rows: [] });
+      const e = map.get(r.id); e.rows.push(r);
+      if (!e.name && r.name) e.name = r.name; if (!e.position && r.position) e.position = r.position; if (!e.line && r.line) e.line = r.line;
+    });
+    DED.staff = [...map.values()].sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+    const fill = (sel, key, all) => { const cur = sel.value; const vals = [...new Set(DED.staff.map(e => e[key]).filter(Boolean))].sort();
+      sel.innerHTML = '<option value="">' + all + '</option>' + vals.map(v => '<option>' + esc(v) + '</option>').join(''); sel.value = vals.includes(cur) ? cur : ''; sel.disabled = !vals.length; };
+    fill($('dedLine'), 'line', 'All Lines'); fill($('dedPosition'), 'position', 'All Positions');
+  }
+  function period() {
+    const f = $('dedDateFrom').value, t = $('dedDateTo').value;
+    if (f || t) return (f ? utbFmtDate(dayMs(f)) : '…') + ' → ' + (t ? utbFmtDate(dayMs(t)) : '…');
+    if (UTB.meta && UTB.meta.crit && UTB.meta.crit.label) return String(UTB.meta.crit.label);
+    const d = (UTB.rows || []).map(r => r.dateMs).filter(x => x != null);
+    return d.length ? utbFmtDate(Math.min(...d)) + ' → ' + utbFmtDate(Math.max(...d)) : '';
+  }
+  function apply() {
+    const q = $('dedSearch').value.trim().toLowerCase(), ln = $('dedLine').value, ps = $('dedPosition').value;
+    const f = dayMs($('dedDateFrom').value), t = dayMs($('dedDateTo').value);
+    DED.view = DED.staff.filter(e => (!ln || e.line === ln) && (!ps || e.position === ps) && (!q || String(e.id).toLowerCase().includes(q) || e.name.toLowerCase().includes(q)))
+      .map(e => { const rows = e.rows.filter(r => (f === null || r.dateMs >= f) && (t === null || r.dateMs <= t)).sort((a, b) => a.dateMs - b.dateMs);
+        return { ...e, rows, totalMin: rows.reduce((n, r) => n + r.underMin, 0) }; })
+      .filter(e => e.rows.length);
+    const sel = $('dedEmployee'), cur = sel.value;
+    sel.innerHTML = DED.view.length ? DED.view.map(e => '<option value="' + esc(e.id) + '">' + esc(e.id) + ' — ' + esc(e.name || 'Unnamed') + ' (' + fmt(e.totalMin) + ')</option>').join('') : '<option value="">No Under Time results</option>';
+    if (DED.view.some(e => String(e.id) === cur)) sel.value = cur;
+    sel.disabled = !DED.view.length;
+    ['dedPreviewBtn', 'dedGenBtn', 'dedAllBtn', 'dedZipBtn', 'dedXlsBtn'].forEach(id => $(id).disabled = !DED.view.length);
+    render();
+  }
+  const selected = () => DED.view.find(e => String(e.id) === $('dedEmployee').value) || DED.view[0] || null;
+  function render() {
+    const days = DED.view.reduce((n, e) => n + e.rows.length, 0), tot = DED.view.reduce((n, e) => n + e.totalMin, 0), r = rate();
+    $('dedEmpCount').textContent = DED.view.length; $('dedDayCount').textContent = days; $('dedTotal').textContent = fmt(tot);
+    $('dedAmount').textContent = r ? money(tot / 60 * r) : '—';
+    const has = (UTB.rows || []).length;
+    $('dedBanner').textContent = !has ? 'No Under Time results yet — open the Under Time tab and generate the report for the month first.'
+      : 'Using the current Under Time results (' + period() + '). ' + DED.staff.length + ' employee(s) with under time' + (DED.skippedReview ? '; ' + DED.skippedReview + ' day(s) flagged “Needs Review” are excluded (tick the box to include them).' : '.');
+    const e = selected();
+    $('dedTableTitle').textContent = e ? 'Under Time Details — ' + (e.name || e.id) : 'Under Time Details';
+    $('dedTableMeta').textContent = e ? e.rows.length + ' day(s) · ' + fmt(e.totalMin) : 'No Under Time results';
+    $('dedBody').innerHTML = e ? e.rows.map(x => '<tr><td class="num">' + esc(utbFmtDate(x.dateMs)) + '</td><td class="num">' + sched(x) + '</td><td class="num">' + esc(x.entryTs != null ? utbPunchClock(x.entryTs, x.dateMs) : '—') + '</td><td class="num">' + esc(x.exitTs != null ? utbPunchClock(x.exitTs, x.dateMs) : '—') + '</td><td class="num">' + (x.fixedMin != null ? fmt(x.fixedMin) : '—') + '</td><td class="num">' + (x.actualMin != null ? fmt(x.actualMin) : '—') + '</td><td class="num"><b>' + fmt(x.underMin) + '</b></td></tr>').join('')
+      : '<tr><td colspan="7" class="pay-empty">Generate the Under Time report first.</td></tr>';
+  }
+  const sched = x => x.schStartMin != null && x.schEndMin != null ? utbClock(x.schStartMin) + ' - ' + utbClock(x.schEndMin) : '—';
+
+  function page(doc, e) {
+    const W = doc.internal.pageSize.getWidth(), r = rate();
+    doc.setFillColor(180, 83, 9); doc.rect(0, 0, W, 8, 'F');
+    doc.setTextColor(23, 43, 77); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('FLOW Consortium — Riyadh Metro', 18, 24);
+    doc.setFontSize(11); doc.setTextColor(180, 83, 9); doc.text('UNDER TIME DEDUCTION STATEMENT', 18, 32);
+    doc.setDrawColor(224, 231, 239); doc.line(18, 37, W - 18, 37);
+    doc.setTextColor(100, 116, 139); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text('EMPLOYEE INFORMATION', 18, 47);
+    doc.setTextColor(23, 43, 77); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+    doc.text('Name: ' + pdfSafeText(e.name || '—'), 18, 56); doc.text('SAP ID: ' + pdfSafeText(String(e.id)), 18, 63); doc.text('Position: ' + pdfSafeText(e.position || '—'), 18, 70);
+    doc.text('Line: ' + pdfSafeText(e.line || '—'), 110, 56); doc.text('Period: ' + pdfSafeText(period()), 110, 63); doc.text('Under Time Days: ' + e.rows.length, 110, 70);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.text('UNDER TIME DETAILS', 18, 82);
+    doc.autoTable({ startY: 87, head: [['Date', 'Scheduled', 'Punch-in', 'Punch-out', 'Required', 'Actual', 'Under Time']],
+      body: e.rows.map(x => [utbFmtDate(x.dateMs), sched(x), x.entryTs != null ? utbPunchClock(x.entryTs, x.dateMs) : '—', x.exitTs != null ? utbPunchClock(x.exitTs, x.dateMs) : '—', x.fixedMin != null ? fmt(x.fixedMin) : '—', x.actualMin != null ? fmt(x.actualMin) : '—', fmt(x.underMin)]),
+      styles: { fontSize: 8.5, cellPadding: 2.2 }, headStyles: { fillColor: [180, 83, 9] }, margin: { left: 18, right: 18, bottom: 30 } });
+    let y = doc.lastAutoTable.finalY + 12;
+    const boxH = r ? 34 : 24, noteLines = doc.splitTextToSize('This statement lists the days on which the actual biometric working time was below the required duty duration, as calculated in the Under Time report.' + (r ? ' Deduction amount = total under time (hours) x hourly rate.' : ''), W - 36);
+    if (y + boxH + 14 + noteLines.length * 4 > 268) { doc.addPage(); y = 30; }
+    doc.setFillColor(255, 247, 237); doc.roundedRect(18, y, W - 36, boxH, 4, 4, 'F');
+    doc.setTextColor(154, 52, 18); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('TOTAL UNDER TIME', 26, y + 9); doc.setFontSize(16); doc.text(fmt(e.totalMin), W - 26, y + 15, { align: 'right' });
+    if (r) { doc.setFontSize(10); doc.text('DEDUCTION AMOUNT (SAR ' + money(r) + ' / hour)', 26, y + 26); doc.setFontSize(14); doc.text('SAR ' + money(e.totalMin / 60 * r), W - 26, y + 28, { align: 'right' }); }
+    doc.setTextColor(100, 116, 139); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.text(noteLines, 18, y + boxH + 8);
+    doc.setDrawColor(224, 231, 239); doc.line(18, 272, 90, 272); doc.setTextColor(23, 43, 77); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text('Resource Planning Team', 18, 278);
+    try { const h = 12.5, w = h * RP_LOGO_ASPECT; doc.addImage(RP_LOGO_B64, 'PNG', W - 26 - w, 273.5, w, h); } catch (err) { /* logo optional */ }
+    doc.setTextColor(148, 163, 184); doc.setFontSize(7.5); doc.text('Generated: ' + new Date().toLocaleString(), 18, 286);
+  }
+  const newDoc = () => new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+  const fname = e => 'Deduction_Statement_' + String(e.id).replace(/[^a-z0-9]+/gi, '_') + '_' + (String(e.name || '').replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'Employee') + '.pdf';
+  const note = (m, k) => { try { setStatus(m, k); } catch (e) { /* status optional */ } };
+
+  function preview() { const e = selected(); if (!e) return; const d = newDoc(); page(d, e); const u = d.output('bloburl'); if (!window.open(u, '_blank')) note('Preview was blocked by the browser. Allow pop-ups or use Generate Employee PDF.', 'error'); setTimeout(() => URL.revokeObjectURL(u), 30000); }
+  function one() { const e = selected(); if (!e) return; const d = newDoc(); page(d, e); d.save(fname(e)); }
+  function all() { if (!DED.view.length) return; const d = newDoc(); DED.view.forEach((e, i) => { if (i) d.addPage(); page(d, e); }); d.save('Under_Time_Deduction_Statements_All.pdf'); }
+  async function zip() {
+    if (!DED.view.length) return; const b = $('dedZipBtn'), lbl = b.textContent; b.disabled = true; b.textContent = 'Zipping…';
+    try { const z = new JSZip(), used = new Set();
+      DED.view.forEach(e => { const d = newDoc(); page(d, e); let n = fname(e), k = 2; while (used.has(n)) { n = fname(e).replace(/\.pdf$/, '_' + k + '.pdf'); k++; } used.add(n); z.file(n, d.output('arraybuffer')); });
+      const blob = await z.generateAsync({ type: 'blob' }), u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = 'Under_Time_Deduction_Statements.zip'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+      note('Downloaded ' + DED.view.length + ' deduction statements as ZIP.', 'success');
+    } catch (err) { console.error(err); note('Failed to build ZIP: ' + err.message, 'error'); } finally { b.textContent = lbl; b.disabled = !DED.view.length; }
+  }
+  function xls() {
+    if (!DED.view.length) return; const r = rate();
+    const sum = [['SAP ID', 'Name', 'Position', 'Line', 'Under Time Days', 'Total Under Time (hh:mm)', 'Total Under Time (hours)'].concat(r ? ['Hourly Rate (SAR)', 'Deduction Amount (SAR)'] : [])];
+    DED.view.forEach(e => sum.push([e.id, e.name, e.position, e.line, e.rows.length, fmt(e.totalMin), Math.round(e.totalMin / 60 * 100) / 100].concat(r ? [r, Math.round(e.totalMin / 60 * r * 100) / 100] : [])));
+    const det = [['SAP ID', 'Name', 'Position', 'Line', 'Date', 'Scheduled', 'Punch-in', 'Punch-out', 'Required', 'Actual', 'Under Time']];
+    DED.view.forEach(e => e.rows.forEach(x => det.push([e.id, e.name, e.position, e.line, utbFmtDate(x.dateMs), sched(x), x.entryTs != null ? utbPunchClock(x.entryTs, x.dateMs) : '', x.exitTs != null ? utbPunchClock(x.exitTs, x.dateMs) : '', x.fixedMin != null ? fmt(x.fixedMin) : '', x.actualMin != null ? fmt(x.actualMin) : '', fmt(x.underMin)])));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sum), 'Summary'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(det), 'Details');
+    const d = new Date(); XLSX.writeFile(wb, 'Under_Time_Deductions_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.xlsx');
+  }
+  function show() { load(); apply(); }
+  window.dedShow = show;
+  $('dedRefreshBtn').addEventListener('click', show);
+  $('dedInclReview').addEventListener('change', show);
+  ['dedSearch', 'dedDateFrom', 'dedDateTo', 'dedLine', 'dedPosition'].forEach(id => $(id).addEventListener(id === 'dedSearch' ? 'input' : 'change', apply));
+  $('dedEmployee').addEventListener('change', render);
+  $('dedRate').addEventListener('input', render);
+  $('dedDateClear').addEventListener('click', () => { $('dedDateFrom').value = ''; $('dedDateTo').value = ''; apply(); });
+  $('dedPreviewBtn').addEventListener('click', preview); $('dedGenBtn').addEventListener('click', one); $('dedAllBtn').addEventListener('click', all);
+  $('dedZipBtn').addEventListener('click', zip); $('dedXlsBtn').addEventListener('click', xls);
+})();
 </script>
 </body>
 </html>

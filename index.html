@@ -1842,7 +1842,8 @@ main>.app-tabs>*{flex-shrink:0 !important;}
       </div>
       <div class="control-field"><label for="dedRate">Hourly rate (SAR) <span style="font-weight:400;color:#64748b">(optional &mdash; adds a deduction amount)</span></label>
         <input type="number" id="dedRate" min="0" step="0.01" placeholder="Leave empty to show hours only">
-        <label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:12.5px;margin-top:6px"><input type="checkbox" id="dedInclReview"> Include days flagged &ldquo;Needs Review&rdquo;</label></div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:12.5px;margin-top:6px"><input type="checkbox" id="dedInclReview"> Include days flagged &ldquo;Needs Review&rdquo;</label>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:12.5px;margin-top:6px"><input type="checkbox" id="dedExclSmall"> Exclude employees with a total of 30 minutes or less</label></div>
       <div class="payslip-actions" style="grid-column:1/-1">
         <button class="btn-secondary" id="dedRefreshBtn">↻ Refresh from Under Time</button>
         <button class="btn-secondary" id="dedPreviewBtn" disabled>👁 Preview Statement</button>
@@ -12556,7 +12557,8 @@ window.SB = SB;   // a top-level const is not a window property; the sign-in lay
 // shown comes straight from utbComputeRow. Only whole-day Under Time rows (underMin > 0) are listed.
 (function () {
   const $ = id => document.getElementById(id);
-  const DED = { staff: [], view: [], skippedReview: 0 };
+  const DED = { staff: [], view: [], skippedReview: 0, skippedSmall: 0 };
+  const SMALL_MIN = 30;   // employees whose total under time in the selected period is this or less can be left out
   const fmt = m => minutesToTotalHHMM(m);
   const money = v => (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const rate = () => { const v = parseFloat($('dedRate').value); return isFinite(v) && v > 0 ? v : 0; };
@@ -12591,6 +12593,8 @@ window.SB = SB;   // a top-level const is not a window property; the sign-in lay
       .map(e => { const rows = e.rows.filter(r => (f === null || r.dateMs >= f) && (t === null || r.dateMs <= t)).sort((a, b) => a.dateMs - b.dateMs);
         return { ...e, rows, totalMin: rows.reduce((n, r) => n + r.underMin, 0) }; })
       .filter(e => e.rows.length);
+    DED.skippedSmall = 0;
+    if ($('dedExclSmall').checked) { const before = DED.view.length; DED.view = DED.view.filter(e => e.totalMin > SMALL_MIN); DED.skippedSmall = before - DED.view.length; }
     const sel = $('dedEmployee'), cur = sel.value;
     sel.innerHTML = DED.view.length ? DED.view.map(e => '<option value="' + esc(e.id) + '">' + esc(e.id) + ' — ' + esc(e.name || 'Unnamed') + ' (' + fmt(e.totalMin) + ')</option>').join('') : '<option value="">No Under Time results</option>';
     if (DED.view.some(e => String(e.id) === cur)) sel.value = cur;
@@ -12605,7 +12609,7 @@ window.SB = SB;   // a top-level const is not a window property; the sign-in lay
     $('dedAmount').textContent = r ? money(tot / 60 * r) : '—';
     const has = (UTB.rows || []).length;
     $('dedBanner').textContent = !has ? 'No Under Time results yet — open the Under Time tab and generate the report for the month first.'
-      : 'Using the current Under Time results (' + period() + '). ' + DED.staff.length + ' employee(s) with under time' + (DED.skippedReview ? '; ' + DED.skippedReview + ' day(s) flagged “Needs Review” are excluded (tick the box to include them).' : '.');
+      : 'Using the current Under Time results (' + period() + '). ' + DED.staff.length + ' employee(s) with under time' + (DED.skippedReview ? '; ' + DED.skippedReview + ' day(s) flagged “Needs Review” are excluded (tick the box to include them)' : '') + (DED.skippedSmall ? '; ' + DED.skippedSmall + ' employee(s) with 30 minutes or less in total are excluded' : '') + '.';
     const e = selected();
     $('dedTableTitle').textContent = e ? 'Under Time Details — ' + (e.name || e.id) : 'Under Time Details';
     $('dedTableMeta').textContent = e ? e.rows.length + ' day(s) · ' + fmt(e.totalMin) : 'No Under Time results';
@@ -12667,6 +12671,7 @@ window.SB = SB;   // a top-level const is not a window property; the sign-in lay
   window.dedShow = show;
   $('dedRefreshBtn').addEventListener('click', show);
   $('dedInclReview').addEventListener('change', show);
+  $('dedExclSmall').addEventListener('change', apply);
   ['dedSearch', 'dedDateFrom', 'dedDateTo', 'dedLine', 'dedPosition'].forEach(id => $(id).addEventListener(id === 'dedSearch' ? 'input' : 'change', apply));
   $('dedEmployee').addEventListener('change', render);
   $('dedRate').addEventListener('input', render);

@@ -1999,6 +1999,11 @@ main>.app-tabs>*{flex-shrink:0 !important;}
             <option value="clean">No issues</option>
           </select>
         </div>
+        <div class="control-field" style="grid-column:1/-1">
+          <label for="utbBfIds">Breastfeeding staff IDs <span style="font-weight:400;color:#64748b">(required hours are reduced by 1:00, e.g. 7:30 instead of 8:30 &mdash; separate IDs with commas, spaces or new lines)</span></label>
+          <input type="text" id="utbBfIds" placeholder="e.g. 1000152, 1000198" autocomplete="off">
+          <div id="utbAdjNote" style="font-size:12px;color:#64748b;margin-top:6px"></div>
+        </div>
       </div>
 
       <div class="utb-actions">
@@ -8031,7 +8036,7 @@ function utbOtSchedule() {
     if (isUtAllocationExcluded(disp.split('\n')[0].trim())) return;  // leave, training, RDOT … — not a normal scheduled duty
     let end = dt.end; if (end <= dt.start) end += 1440;
     rows.push({ id: key.slice(0, sep), sap: v.sap, name: v.name || '', position: v.position || '', line: v.line || '', dateMs,
-      dutyStartMin: dt.start, dutyEndMin: end, dispatched: disp, fixedMin: getFixedMinutesForPosition(v.position, dateMs, v.line), reportUnderMin: null, source: srcOf.get(key) || 'OT History (Dispatch)' });
+      religion: v.religion || '', dutyStartMin: dt.start, dutyEndMin: end, dispatched: disp, fixedMin: getFixedMinutesForPosition(v.position, dateMs, v.line), reportUnderMin: null, source: srcOf.get(key) || 'OT History (Dispatch)' });
   });
   const maint = rows.filter(r => r.source === 'Maintenance OT (Dispatch)').length;
   return { rows, total, withDisp, maint };
@@ -8156,7 +8161,7 @@ function utbBuildLiveSchedule() {
     }
     list.push({
       id: normalizeEmployeeKey(sap), sap, name: `${getVal(ws, r, 1) || ''} ${getVal(ws, r, 2) || ''}`.trim(),
-      position, line: getVal(ws, r, 6) || '', dateMs, dutyStartMin, dutyEndMin, dispatched: String(dispatched || ''), fixedMin, reportUnderMin, source: 'Attendance report',
+      position, line: getVal(ws, r, 6) || '', religion: String(getVal(ws, r, 3) || ''), dateMs, dutyStartMin, dutyEndMin, dispatched: String(dispatched || ''), fixedMin, reportUnderMin, source: 'Attendance report',
     });
   }
   UTB.sched = list; UTB.schedWb = utWorkbook; UTB.schedSheet = utSheetName;
@@ -8169,10 +8174,74 @@ function utbBuildLiveSchedule() {
 //   Late       = max(0, actual sign-on − duty start)      (duty = Dispatched, else Planned)
 //   Early Out  = max(0, duty end − actual sign-off)
 // Actual duration = first Entry → last Exit of the biometric period, each cut to the minute.
+// ---- required-hours adjustments (applied AFTER the report rows are computed) --------------------------------
+// 1) Ramadan: Religion "IS" staff on a date inside the configured Ramadan period (OT Validator tab) are required to work
+//    6:00, never more than their normal requirement. Non-IS staff keep the normal hours.
+// 2) Breastfeeding: staff IDs typed into the Under Time tab are required 1:00 less than normal (7:30 instead of 8:30).
+// Both are re-applied from the untouched original requirement (baseFixedMin), so they can be changed after the report
+// is generated and are safe to run any number of times. When both apply, the lower requirement wins.
+const UTB_RAMADAN_IS_MIN = 6 * 60, UTB_BF_REDUCTION_MIN = 60, UTB_BF_KEY = 'otValidator.utbBreastfeedingIds';
+function utbBfSet() {
+  const set = new Set(); const box = el('utbBfIds');
+  String(box ? box.value : '').split(/[\s,;]+/).forEach(t => { const k = normalizeEmployeeKey(t); if (k) set.add(String(k)); });
+  return set;
+}
+function utbReligionById() {
+  const m = new Map();
+  try { frRosterMap().forEach((v, k) => { const id = k.slice(0, k.lastIndexOf('||')); if (v && v.religion && !m.has(id)) m.set(id, String(v.religion)); }); } catch (e) { /* no OT history */ }
+  return m;
+}
+function utbApplyAdjustments() {
+  const rows = UTB.rows || [], bf = utbBfSet(), range = getRamadanRange(), rel = utbReligionById();
+  let nRam = 0, nBf = 0; const bfSeen = new Set();
+  rows.forEach(r => {
+    if (r.baseFixedMin === undefined) r.baseFixedMin = r.fixedMin;
+    r.remarks = (r.remarks || []).filter(t => t.indexOf('Required hours adjusted') !== 0);
+    const base = r.baseFixedMin;
+    r.fixedMin = base;
+    if (base === null || base === undefined) return;
+    let req = base; const why = [];
+    if (range && r.dateMs >= range.start && r.dateMs <= range.end && isReligionIS(r.religion || rel.get(String(r.id)))) {
+      if (UTB_RAMADAN_IS_MIN < req) { req = UTB_RAMADAN_IS_MIN; why.push('Ramadan — IS staff work ' + minutesToTotalHHMM(UTB_RAMADAN_IS_MIN)); nRam++; }
+    }
+    if (bf.has(String(normalizeEmployeeKey(r.id)))) {
+      const b = Math.max(0, base - UTB_BF_REDUCTION_MIN);
+      if (b < req) { req = b; why.length = 0; why.push('breastfeeding hours — ' + minutesToTotalHHMM(b) + ' instead of ' + minutesToTotalHHMM(base)); }
+      nBf++; bfSeen.add(String(r.id));
+    }
+    if (req === base) return;
+    r.fixedMin = req;
+    r.remarks.push('Required hours adjusted to ' + minutesToTotalHHMM(req) + ' (normal ' + minutesToTotalHHMM(base) + '): ' + why.join('; ') + '.');
+  });
+  // recompute Under Time from the adjusted requirement (only rows that have both a requirement and an actual duration)
+  rows.forEach(r => {
+    if (r.kind !== 'ok' || r.actualMin === null || r.actualMin === undefined || r.fixedMin === null || r.fixedMin === undefined) return;
+    r.underMin = Math.max(0, r.fixedMin - r.actualMin);
+    let tags = r.tags.filter(t => t !== 'Under Time' && t !== 'No Under Time');
+    const at = tags.indexOf('Needs Review');
+    if (r.underMin > 0) { if (at >= 0) tags.splice(at, 0, 'Under Time'); else tags.push('Under Time'); }
+    if (!tags.some(t => t === 'Late' || t === 'Early Out' || t === 'Under Time')) { if (at >= 0) tags.splice(at, 0, 'No Under Time'); else tags.push('No Under Time'); }
+    r.tags = tags;
+  });
+  const note = el('utbAdjNote');
+  if (note) note.textContent = (bf.size ? bf.size + ' breastfeeding staff ID' + (bf.size === 1 ? '' : 's') + ' entered' + (rows.length ? ' (' + bfSeen.size + ' in this report)' : '') + '. ' : '')
+    + (range ? 'Ramadan ' + el('ramadanStart').value + ' → ' + el('ramadanEnd').value + ' is applied to IS staff' + (rows.length ? ' (' + nRam + ' day' + (nRam === 1 ? '' : 's') + ' adjusted)' : '') + '.' : 'No Ramadan period is configured in the OT Validator tab.');
+}
+(function () {
+  const box = el('utbBfIds'); if (!box) return;
+  try { box.value = localStorage.getItem(UTB_BF_KEY) || ''; } catch (e) { /* storage unavailable */ }
+  let t = null;
+  box.addEventListener('input', () => {
+    try { localStorage.setItem(UTB_BF_KEY, box.value); } catch (e) { /* storage unavailable */ }
+    clearTimeout(t); t = setTimeout(() => { utbApplyAdjustments(); if (UTB.rows && UTB.rows.length) utbRenderAll(); }, 250);
+  });
+  utbApplyAdjustments();
+})();
+
 function utbComputeRow(sch, per, ctx) {
   const row = {
     id: sch ? sch.id : per.idKey, name: (sch && sch.name) || (ctx.names && ctx.names.get(sch ? sch.id : per.idKey)) || '',
-    position: sch ? sch.position : '', line: sch ? sch.line : '',
+    position: sch ? sch.position : '', line: sch ? sch.line : '', religion: sch ? (sch.religion || '') : '',
     dateMs: sch ? sch.dateMs : per.attDay,
     schStartMin: sch ? sch.dutyStartMin : null, schEndMin: sch ? sch.dutyEndMin : null, fixedMin: sch ? sch.fixedMin : null,
     entryTs: per ? per.firstEntryTs : null, exitTs: per ? per.lastExitTs : null,
@@ -8339,6 +8408,7 @@ async function utbGenerate() {
     rows.sort((a, b) => (String(a.id).localeCompare(String(b.id), undefined, { numeric: true })) || (a.dateMs - b.dateMs));
 
     UTB.rows = rows;
+    utbApplyAdjustments();
     UTB.meta = { crit, unlisted, schedCounts: sch.counts, schedLoaded: !!(sched && sched.length), coverMin: data.coverMin, coverMax: data.coverMax };
     utbRenderAll();
 
@@ -12566,6 +12636,7 @@ window.SB = SB;   // a top-level const is not a window property; the sign-in lay
   const pad = n => String(n).padStart(2, '0');
 
   function load() {
+    try { if (typeof utbApplyAdjustments === 'function') utbApplyAdjustments(); } catch (e) { /* adjustments optional */ }
     const incl = $('dedInclReview').checked, map = new Map(); DED.skippedReview = 0;
     (UTB.rows || []).forEach(r => {
       if (!(r.underMin > 0)) return;

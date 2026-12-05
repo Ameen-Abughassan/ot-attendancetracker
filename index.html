@@ -183,7 +183,7 @@
   .dc-hrow .dc-cell label{font-size:11.5px;}
   .dc-extra{display:flex;flex-direction:column;gap:8px;}.dc-extra:empty{display:none;}
   .dc-slot{padding:8px 14px;background:rgba(255,255,255,.7);border:1px dashed #d4cdee;border-radius:12px;}
-  .dc-slotlabel{font-size:13px;font-weight:600;color:#64748b;padding-left:54px;}
+  .dc-slotlabel{font-size:15px;font-weight:700;color:#475569;padding-left:54px;}
   .dc-add{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;font-family:inherit;font-size:14px;font-weight:600;background:#fff;border-radius:11px;padding:10px 18px;cursor:pointer;line-height:1;}
   .dc-add svg{width:15px;height:15px;}.dc-add-sm{padding:9px 14px;font-size:13px;align-self:center;white-space:nowrap;}
   .dc-add-amber{color:#c2570a;border:1px solid #f1b873;}.dc-add-amber:hover{background:#fff1dc;}
@@ -1342,6 +1342,54 @@ main .tab-panel .toil-t .act .btn-secondary.toil-danger:not(:disabled):hover{bac
    it never wraps into extra columns (which pushed the remaining tabs off to the right and hid them). */
 main>.app-tabs{flex-wrap:nowrap !important;flex-direction:column !important;overflow-y:auto !important;overflow-x:hidden !important;scrollbar-width:thin;}
 main>.app-tabs>*{flex-shrink:0 !important;}
+
+/* Full-width layout: the sidebar sits at the left edge and the content uses the whole screen (no centred max-width box).
+   Header text and sidebar share the same left/right padding so they line up. */
+main{max-width:none !important;padding-left:28px !important;padding-right:28px !important;}
+header .header-row{max-width:none !important;}
+header{padding-left:28px !important;padding-right:28px !important;}
+
+/* Compact sizing for the Ramadan & Holiday dates section + title on one line */
+.dc-shell{gap:12px;}
+.dc-topbar{padding:12px 18px;gap:14px;border-radius:12px;}
+.dc-topbar h2{font-size:16px;}
+.dc-topicon{width:30px;height:30px;}.dc-topicon svg{width:26px;height:26px;}
+.dc-info-btn{width:30px;height:30px;}.dc-info-btn svg{width:22px;height:22px;}
+.dc-card{padding:14px 16px;gap:10px;}
+.dc-headmain{gap:12px;}
+.dc-headmain h3{font-size:16.5px;white-space:nowrap;}.dc-headmain p,.dc-desc{font-size:12px;}.dc-sub{font-size:13.5px;}
+.dc-bigicon{width:40px;height:40px;}.dc-bigicon svg{width:34px;height:34px;}
+.dc-col{font-size:12px;}
+.dc-summary{font-size:13.5px;}.dc-hname span:last-child{font-size:14.5px;}
+.dc-tile{width:34px;height:34px;border-radius:9px;}.dc-tile svg{width:18px;height:18px;}.dc-tile-flag svg{width:26px;height:18px;}
+.dc-cell label{font-size:11px;}
+.dc-cell input[type=date]{font-size:13px;padding:7px 10px;min-height:36px;border-radius:9px;}
+.dc-pill{font-size:12px;padding:6px 12px;}.dc-pill::before{width:8px;height:8px;}
+.dc-trash{width:34px;height:34px;border-radius:9px;}.dc-trash svg{width:16px;height:16px;}
+.dc-grid{grid-template-columns:minmax(215px,1fr) minmax(130px,190px) minmax(130px,190px) minmax(140px,170px) 34px;gap:10px;}
+.dc-summary{white-space:nowrap;}
+.dc-hrow{grid-template-columns:minmax(170px,1fr) minmax(130px,190px) minmax(130px,190px) minmax(140px,170px) 34px auto;}
+.dc-row,.dc-hrow{padding:8px 12px;}.dc-head{padding:0 12px;}
+.dc-slot{padding:6px 12px;}.dc-slotlabel{font-size:13.5px;padding-left:46px;}
+.dc-add{font-size:12.5px;padding:8px 14px;border-radius:9px;}.dc-add svg{width:13px;height:13px;}.dc-add-sm{font-size:12px;padding:7px 12px;}
+.dc-footer{padding:10px 14px;gap:12px;border-radius:12px;}
+.dc-save,.dc-sync{font-size:13.5px;padding:10px 18px;border-radius:10px;gap:8px;}.dc-save svg,.dc-sync svg{width:16px;height:16px;}
+.dc-msgs{font-size:12px;}
+.dc-head .dc-spacer{display:none;}
+@container (max-width:1180px){
+  .dc-head>.dc-headmain{grid-column:1/-1;}
+  .dc-head .dc-spacer{display:block;}
+}
+@container (max-width:940px){
+  .dc-hrow{grid-template-columns:minmax(150px,1fr) minmax(130px,190px) minmax(130px,190px) minmax(140px,170px) 34px;}
+  .dc-hrow .dc-add-sm{grid-column:1/-1;justify-self:start;}
+}
+@container (max-width:760px){
+  .dc-grid,.dc-hrow{grid-template-columns:1fr 1fr;}
+  .dc-grid>:first-child,.dc-head>.dc-headmain{grid-column:1/-1;}
+  .dc-head .dc-col,.dc-head .dc-spacer{display:none;}
+  .dc-slotlabel{padding-left:0;grid-column:1/-1;}
+}
 </style>
 </head>
 <body class="auth-locked">
@@ -1631,7 +1679,7 @@ main>.app-tabs>*{flex-shrink:0 !important;}
         <div class="dc-grid dc-head">
           <div class="dc-headmain"><span class="dc-bigicon dc-bigicon-amber"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/><path d="m17.5 4 .9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/></svg></span><span class="dc-vr"></span>
             <div><h3>Ramadan overtime period</h3><p>Ramadan overtime calculation applies within the configured dates.</p></div></div>
-          <span class="dc-col">Start date</span><span class="dc-col">End date</span><span class="dc-col">Status</span><span></span>
+          <span class="dc-spacer"></span><span class="dc-col">Start date</span><span class="dc-col">End date</span><span class="dc-col">Status</span><span></span>
         </div>
         <div class="dc-grid dc-row">
           <div class="dc-summarycell"><span class="dc-tile dc-tile-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></span><span class="dc-summary" id="ramadanSummary">Not configured</span></div>
@@ -3104,6 +3152,7 @@ function dcSlotKeys() { try { return JSON.parse(localStorage.getItem(DC_SLOTS_KE
 function dcSaveSlotKeys(a) { try { localStorage.setItem(DC_SLOTS_KEY, JSON.stringify(a)); } catch (e) {} }
 function dcSlotIds(k) { const b = 'xr_' + k.replace(/[^A-Za-z0-9]/g, '_'); return { startId: b + '_start', endId: b + '_end', rowId: b + '_row' }; }
 function dcSlotLs(k) { return { startLs: 'otValidator.extra.' + k + '.start', endLs: 'otValidator.extra.' + k + '.end' }; }
+function dcSettingName(setting) { if (setting === 'ramadan') return 'Ramadan'; const h = HOLIDAY_TYPES.find(x => 'holiday.' + x.id === setting); return h ? h.label : setting; }
 function dcIsSingle(setting) { const h = HOLIDAY_TYPES.find(x => 'holiday.' + x.id === setting); return !!(h && h.single); }
 function dcSettingRefresh(setting) { if (setting === 'ramadan') updateRamadanBadge(); else if (setting.indexOf('holiday.') === 0) updateHolidayBadge(setting.slice(8)); }
 function dcSlotRender(k, start, end, visible) {
@@ -3114,7 +3163,7 @@ function dcSlotRender(k, start, end, visible) {
     row = document.createElement('div'); row.id = ids.rowId;
     const single = dcIsSingle(setting);
     row.className = 'dc-grid dc-slot';
-    row.innerHTML = '<span class="dc-slotlabel">Additional ' + (single ? 'date' : 'period') + '</span><div class="dc-cell"><input type="date" id="' + ids.startId + '" aria-label="' + (single ? 'Date' : 'Start date') + '"></div>' + (single ? '<div class="dc-cell" style="visibility:hidden"><input type="date" id="' + ids.endId + '"></div>' : '<div class="dc-cell"><input type="date" id="' + ids.endId + '" aria-label="End date"></div>') + '<span></span><button type="button" class="dc-trash dc-del" title="Remove this period" aria-label="Remove this period"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 1.8h6A2 2 0 0 0 17 19l1-12M9 7V4.5h6V7"/></svg></button>';
+    row.innerHTML = '<span class="dc-slotlabel">' + esc(dcSettingName(setting)) + '</span><div class="dc-cell"><input type="date" id="' + ids.startId + '" aria-label="' + (single ? 'Date' : 'Start date') + '"></div>' + (single ? '<div class="dc-cell" style="visibility:hidden"><input type="date" id="' + ids.endId + '"></div>' : '<div class="dc-cell"><input type="date" id="' + ids.endId + '" aria-label="End date"></div>') + '<span></span><button type="button" class="dc-trash dc-del" title="Remove this period" aria-label="Remove this period"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 1.8h6A2 2 0 0 0 17 19l1-12M9 7V4.5h6V7"/></svg></button>';
     host.appendChild(row);
     const ls = dcSlotLs(k);
     [ids.startId, ids.endId].forEach((id, i) => document.getElementById(id).addEventListener('change', () => {

@@ -1582,6 +1582,8 @@ main>.app-tabs>*{flex-shrink:0 !important;}
     <p>For roster dates inside any of the ranges below, OT is calculated directly from the Actual Biometric working time: the full working time (capped at the Dispatched duration, same 12:00 ceiling as normal) counts as OT — no baseline deduction. Applies to all staff regardless of Religion. All four holiday types below share this identical calculation rule. Update these dates each year — no code changes needed.</p>
     <div class="holiday-rows" id="holidayRows"></div>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;position:relative;z-index:1;">
+      <button class="bvh-btn" id="dateCfgSaveBtn" type="button">💾 Save dates</button>
+      <span id="dateCfgSaveMsg" style="font-size:12px;font-weight:600"></span>
       <button class="bvh-btn" id="sbDateSyncBtn" type="button" style="display:none">☁ Sync Ramadan &amp; holiday dates</button>
       <div class="bvh-msg" id="dateCfgSyncMsg" style="margin-top:0"></div>
     </div>
@@ -2858,8 +2860,8 @@ function updateRamadanBadge() {
 const HOLIDAY_TYPES = [
   { id: 'eidElfitr',   label: 'Eid Elfitr Holiday' },
   { id: 'eidAldah',    label: 'Eid Aldah Holiday' },
-  { id: 'foundingDay', label: 'Founding Day' },
-  { id: 'nationalDay', label: 'National Day' },
+  { id: 'foundingDay', label: 'Founding Day', single: true },   // one-day holidays: a single date, stored as start = end
+  { id: 'nationalDay', label: 'National Day', single: true },
 ];
 
 function holidayStorageKey(id, which) { return `otValidator.holiday.${id}.${which}`; }
@@ -2906,7 +2908,7 @@ function updateHolidayBadge(id) {
     badge.textContent = 'Not configured';
     badge.classList.remove('active');
   } else {
-    badge.textContent = dcBadgeText(range.all, el(`holiday_${id}_start`).value, el(`holiday_${id}_end`).value);
+    badge.textContent = (HOLIDAY_TYPES.find(x => x.id === id) || {}).single && range.all.length === 1 ? `Active ${el(`holiday_${id}_start`).value}` : dcBadgeText(range.all, el(`holiday_${id}_start`).value, el(`holiday_${id}_end`).value);
     badge.classList.add('active');
   }
 }
@@ -2917,10 +2919,10 @@ function renderHolidayRows() {
       <span class="holiday-name">${esc(h.label)}</span>
       <div class="holiday-fields">
         <div class="holiday-field">
-          <label for="holiday_${h.id}_start">Start</label>
+          <label for="holiday_${h.id}_start">${h.single ? 'Date' : 'Start'}</label>
           <input type="date" id="holiday_${h.id}_start">
         </div>
-        <div class="holiday-field">
+        <div class="holiday-field"${h.single ? ' style="display:none"' : ''}>
           <label for="holiday_${h.id}_end">End</label>
           <input type="date" id="holiday_${h.id}_end">
         </div>
@@ -2982,10 +2984,12 @@ HOLIDAY_TYPES.forEach(h => {
     if (saved) el(id).value = saved;
     el(id).addEventListener('change', () => {
       localStorage.setItem(key, el(id).value);
+      if (h.single && which === 'start') { el(`holiday_${h.id}_end`).value = el(id).value; localStorage.setItem(holidayStorageKey(h.id, 'end'), el(id).value); }   // one day: end = start
       updateHolidayBadge(h.id);
       dateCfgTouch('holiday.' + h.id);
     });
   });
+  if (h.single && el(`holiday_${h.id}_start`).value) { el(`holiday_${h.id}_end`).value = el(`holiday_${h.id}_start`).value; localStorage.setItem(holidayStorageKey(h.id, 'end'), el(`holiday_${h.id}_start`).value); }
   updateHolidayBadge(h.id);
 });
 
@@ -3028,6 +3032,7 @@ function dcSlotKeys() { try { return JSON.parse(localStorage.getItem(DC_SLOTS_KE
 function dcSaveSlotKeys(a) { try { localStorage.setItem(DC_SLOTS_KEY, JSON.stringify(a)); } catch (e) {} }
 function dcSlotIds(k) { const b = 'xr_' + k.replace(/[^A-Za-z0-9]/g, '_'); return { startId: b + '_start', endId: b + '_end', rowId: b + '_row' }; }
 function dcSlotLs(k) { return { startLs: 'otValidator.extra.' + k + '.start', endLs: 'otValidator.extra.' + k + '.end' }; }
+function dcIsSingle(setting) { const h = HOLIDAY_TYPES.find(x => 'holiday.' + x.id === setting); return !!(h && h.single); }
 function dcSettingRefresh(setting) { if (setting === 'ramadan') updateRamadanBadge(); else if (setting.indexOf('holiday.') === 0) updateHolidayBadge(setting.slice(8)); }
 function dcSlotRender(k, start, end, visible) {
   const setting = k.split('#')[0], ids = dcSlotIds(k), host = document.getElementById('xr_host_' + setting);
@@ -3035,11 +3040,13 @@ function dcSlotRender(k, start, end, visible) {
   let row = document.getElementById(ids.rowId);
   if (!row) {
     row = document.createElement('div'); row.className = 'dc-slot'; row.id = ids.rowId;
-    row.innerHTML = '<label for="' + ids.startId + '">Start</label><input type="date" id="' + ids.startId + '"><label for="' + ids.endId + '">End</label><input type="date" id="' + ids.endId + '"><button type="button" class="dc-del">✕ Remove</button>';
+    const single = dcIsSingle(setting);
+    row.innerHTML = '<label for="' + ids.startId + '">' + (single ? 'Date' : 'Start') + '</label><input type="date" id="' + ids.startId + '">' + (single ? '<input type="date" id="' + ids.endId + '" style="display:none">' : '<label for="' + ids.endId + '">End</label><input type="date" id="' + ids.endId + '">') + '<button type="button" class="dc-del">✕ Remove</button>';
     host.appendChild(row);
     const ls = dcSlotLs(k);
     [ids.startId, ids.endId].forEach((id, i) => document.getElementById(id).addEventListener('change', () => {
-      try { localStorage.setItem(i ? ls.endLs : ls.startLs, document.getElementById(id).value); } catch (e) {}
+      if (single && !i) document.getElementById(ids.endId).value = document.getElementById(id).value;   // one day: end = start
+      try { localStorage.setItem(i ? ls.endLs : ls.startLs, document.getElementById(id).value); if (single && !i) localStorage.setItem(ls.endLs, document.getElementById(id).value); } catch (e) {}
       dcSettingRefresh(setting); dateCfgTouch(k);
     }));
     row.querySelector('.dc-del').addEventListener('click', () => {
@@ -3077,6 +3084,31 @@ window.dateCfgEnsureSlots = function (cloudRows) {
     dcSlotRender(k, a, b, !!(a || b));
   });
   updateRamadanBadge(); HOLIDAY_TYPES.forEach(h => updateHolidayBadge(h.id));
+})();
+
+// Explicit "Save dates": every change is already stored when a date is picked; this button re-stores everything, checks the
+// ranges, sends them to the cloud when connected, and shows a clear confirmation.
+(function initDateSaveButton() {
+  const btn = document.getElementById('dateCfgSaveBtn'), msg = document.getElementById('dateCfgSaveMsg'); if (!btn) return;
+  btn.addEventListener('click', () => {
+    const problems = []; let n = 0;
+    dateCfgDefs().forEach(d => {
+      const a = document.getElementById(d.startId), b = document.getElementById(d.endId); if (!a || !b) return;
+      const row = document.getElementById(dcSlotIds(d.key).rowId);
+      if (row && row.style.display === 'none' && !a.value && !b.value) { try { localStorage.setItem(d.startLs, ''); localStorage.setItem(d.endLs, ''); } catch (e) {} dateCfgTouch(d.key); return; }
+      const name = d.key === 'ramadan' || d.key.indexOf('ramadan#') === 0 ? 'Ramadan' : ((HOLIDAY_TYPES.find(h => d.key.indexOf('holiday.' + h.id) === 0) || {}).label || d.key);
+      if ((a.value && !b.value) || (!a.value && b.value)) problems.push(name + ': both dates are needed');
+      else if (a.value && b.value && a.value > b.value) problems.push(name + ': the start is after the end');
+      else if (a.value && b.value) n++;
+      try { localStorage.setItem(d.startLs, a.value || ''); localStorage.setItem(d.endLs, b.value || ''); } catch (e) {}
+      dateCfgTouch(d.key);
+    });
+    try { updateRamadanBadge(); HOLIDAY_TYPES.forEach(h => updateHolidayBadge(h.id)); } catch (e) { /* badges optional */ }
+    const cloud = (document.getElementById('sbDateSyncBtn') || {}).style && document.getElementById('sbDateSyncBtn').style.display !== 'none';
+    const t = new Date().toLocaleTimeString();
+    if (problems.length) { msg.style.color = '#b45309'; msg.textContent = '⚠ Saved, but please check — ' + problems.join('; ') + '.'; }
+    else { msg.style.color = '#15803d'; msg.textContent = '✓ Saved ' + n + ' date range' + (n === 1 ? '' : 's') + ' at ' + t + (cloud ? ' — sending to the cloud…' : ' in this browser.'); }
+  });
 })();
 
 dropzone.addEventListener('click', () => fileInput.click());

@@ -138,14 +138,76 @@
   .holiday-field input[type=date]:focus{outline:none;border-color:var(--purple);box-shadow:0 0 0 3px rgba(124,58,237,.10);}
   .holiday-badge{font-family:var(--mono);font-size:10px;font-weight:600;padding:6px 10px;border-radius:999px;border:1px solid #dbe4ee;background:#f8fafc;color:var(--ink-faint);white-space:nowrap;}
   .holiday-badge.active{color:#5b21b6;border-color:#ddd6fe;background:var(--purple-soft);}
-  .dc-extra-wrap{flex-basis:100%;display:flex;flex-direction:column;gap:6px;align-items:flex-start;position:relative;z-index:1;}
-  .dc-extra{display:flex;flex-direction:column;gap:6px;width:100%;}
-  .dc-slot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-  .dc-slot label{font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#7c74a1;}
-  .dc-slot input[type=date]{font-family:var(--mono);font-size:11.5px;background:#fff;border:1px solid #ddd6fe;border-radius:8px;padding:6px 8px;color:#3d2e6b;}
-  .dc-slot .dc-del,.dc-add{font-size:11.5px;font-weight:600;border:1px dashed #c4b5fd;background:transparent;color:#5b21b6;border-radius:8px;padding:5px 10px;cursor:pointer;}
-  .dc-slot .dc-del{border-style:solid;border-color:#e2e8f0;color:#64748b;}
-  .dc-add:hover,.dc-slot .dc-del:hover{background:#f5f3ff;}
+
+  /* ===== Ramadan & Holiday dates configuration (modern layout) ===== */
+  .dc-shell{margin:0 0 20px;display:flex;flex-direction:column;gap:14px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;container-type:inline-size;}
+  .dc-shell *{box-sizing:border-box;}.dc-card,.dc-grid>*,.dc-hitem{min-width:0;}
+  .dc-topbar{display:flex;align-items:center;gap:16px;background:linear-gradient(120deg,#16254f,#1f2f66 60%,#243a7a);color:#fff;border-radius:14px;padding:16px 22px;box-shadow:0 8px 22px rgba(22,37,79,.22);}
+  .dc-topbar h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.005em;flex:1;color:#fff;}
+  .dc-topicon{display:grid;place-items:center;width:40px;height:40px;color:#fff;}.dc-topicon svg{width:32px;height:32px;}
+  .dc-vr{display:inline-block;width:1px;align-self:stretch;min-height:28px;background:#e2e8f0;flex:none;}.dc-vr-light{background:rgba(255,255,255,.28);min-height:30px;}
+  .dc-info-btn{border:0;background:transparent;color:#fff;cursor:pointer;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;padding:0;}
+  .dc-info-btn svg{width:26px;height:26px;}.dc-info-btn:hover,.dc-info-btn[aria-expanded="true"]{background:rgba(255,255,255,.16);}
+  .dc-info{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 18px;font-size:12.5px;line-height:1.6;color:#475569;}
+  .dc-info[hidden]{display:none;}.dc-info p{margin:6px 0;}.dc-info code{font-family:var(--mono);background:#eef2ff;color:#3730a3;padding:1px 5px;border-radius:5px;font-size:11.5px;}
+  .dc-card{border-radius:14px;padding:18px 20px 18px;border:1px solid #e5e7eb;border-left-width:5px;box-shadow:0 2px 10px rgba(15,23,42,.04);display:flex;flex-direction:column;gap:12px;}
+  .dc-ramadan{background:linear-gradient(135deg,#fffaf2,#fff4e3);border-color:#f6d9ad;border-left-color:#f08c1d;}
+  .dc-holiday{background:linear-gradient(135deg,#fbfaff,#f4f0ff);border-color:#ddd6fe;border-left-color:#7c5cf0;}
+  .dc-grid{display:grid;grid-template-columns:minmax(170px,1fr) minmax(130px,190px) minmax(130px,190px) minmax(150px,190px) 40px;gap:12px;align-items:center;}
+  .dc-head{align-items:end;padding:0 14px;}
+  .dc-headmain{display:flex;align-items:center;gap:14px;}
+  .dc-headmain h3{margin:0;font-size:19px;font-weight:700;color:#172b4d;letter-spacing:-.01em;}
+  .dc-headmain p,.dc-desc{margin:3px 0 0;font-size:12.5px;color:#64748b;line-height:1.5;}
+  .dc-headsolo{margin-bottom:0;}.dc-sub{font-size:15px;font-weight:700;color:#5b21b6;margin-top:2px;}.dc-desc{margin:0 0 2px;}
+  .dc-bigicon{display:grid;place-items:center;width:54px;height:54px;flex:none;}.dc-bigicon svg{width:48px;height:48px;}
+  .dc-bigicon-amber{color:#f08c1d;}.dc-bigicon-purple{color:#4c2fb5;}
+  .dc-col{font-size:13px;font-weight:700;color:#172b4d;}
+  .dc-row,.dc-hrow{background:#fff;border:1px solid #e8ebf1;border-radius:12px;padding:10px 14px;}
+  .dc-summarycell,.dc-hname{display:flex;align-items:center;gap:12px;min-width:0;}
+  .dc-summary{font-size:15px;font-weight:600;color:#172b4d;letter-spacing:.005em;}
+  .dc-hname span:last-child{font-size:16px;font-weight:700;color:#172b4d;}
+  .dc-tile{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;flex:none;}.dc-tile svg{width:22px;height:22px;}
+  .dc-tile-amber{background:#fdecd2;color:#d97706;}.dc-tile-purple{background:#ece7fb;color:#4c2fb5;}.dc-tile-flag{background:#e7f6ee;padding:0;}.dc-tile-flag svg{width:30px;height:21px;}
+  .dc-cell{display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .dc-cell label{font-size:11.5px;font-weight:600;color:#475569;}
+  .dc-cell input[type=date]{font-family:inherit;font-size:14.5px;color:#172b4d;background:#fff;border:1px solid #dfe3ea;border-radius:11px;padding:10px 12px;width:100%;box-sizing:border-box;min-height:44px;}
+  .dc-cell input[type=date]:focus{outline:none;border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.14);}
+  .dc-pill{display:inline-flex;align-items:center;gap:8px;justify-self:start;font-family:inherit;font-size:13.5px;font-weight:700;padding:9px 14px;border-radius:999px;background:#f1f5f9;color:#64748b;border:0;white-space:nowrap;}
+  .dc-pill::before{content:"";width:9px;height:9px;border-radius:50%;background:#94a3b8;}
+  .dc-pill.active{background:#dcf5e6;color:#177a3c;}.dc-pill.active::before{background:#1f9d4d;}
+  .dc-trash{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid #e2e5ec;background:#fff;color:#334155;cursor:pointer;padding:0;}
+  .dc-trash svg{width:19px;height:19px;}.dc-trash:hover{background:#fef2f2;color:#b91c1c;border-color:#fecaca;}
+  .dc-hlist{display:flex;flex-direction:column;gap:10px;}
+  .dc-hitem{display:flex;flex-direction:column;gap:8px;}
+  .dc-hrow{grid-template-columns:minmax(170px,1fr) minmax(130px,190px) minmax(130px,190px) minmax(150px,190px) 40px auto;}
+  .dc-hrow .dc-cell label{font-size:11.5px;}
+  .dc-extra{display:flex;flex-direction:column;gap:8px;}.dc-extra:empty{display:none;}
+  .dc-slot{padding:8px 14px;background:rgba(255,255,255,.7);border:1px dashed #d4cdee;border-radius:12px;}
+  .dc-slotlabel{font-size:13px;font-weight:600;color:#64748b;padding-left:54px;}
+  .dc-add{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;font-family:inherit;font-size:14px;font-weight:600;background:#fff;border-radius:11px;padding:10px 18px;cursor:pointer;line-height:1;}
+  .dc-add svg{width:15px;height:15px;}.dc-add-sm{padding:9px 14px;font-size:13px;align-self:center;white-space:nowrap;}
+  .dc-add-amber{color:#c2570a;border:1px solid #f1b873;}.dc-add-amber:hover{background:#fff1dc;}
+  .dc-add-purple{color:#4c2fb5;border:1px solid #c9bdf6;}.dc-add-purple:hover{background:#f1ecff;}
+  .dc-footer{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#f8fafc;border:1px solid #e8ebf1;border-radius:14px;padding:14px 16px;}
+  .dc-save,.dc-sync{display:inline-flex;align-items:center;gap:10px;font-family:inherit;font-size:15px;font-weight:700;border-radius:12px;padding:13px 22px;cursor:pointer;line-height:1;}
+  .dc-save svg,.dc-sync svg{width:19px;height:19px;}
+  .dc-save{background:#1f2f66;color:#fff;border:1px solid #1f2f66;box-shadow:0 6px 14px rgba(31,47,102,.25);}.dc-save:hover{background:#16254f;}
+  .dc-sync{background:#fff;color:#1f2f66;border:1.5px solid #1f2f66;}.dc-sync:hover{background:#eef1fb;}.dc-sync:disabled{opacity:.6;cursor:wait;}
+  .dc-msgs{display:flex;flex-direction:column;gap:2px;font-size:13px;}
+  .dc-savemsg{font-weight:600;}
+  .dc-msgs .bvh-msg.ok::before{content:"✓";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#dcf5e6;margin-right:8px;font-weight:800;}
+  @container (max-width:1080px){
+    .dc-hrow{grid-template-columns:minmax(150px,1fr) minmax(130px,190px) minmax(130px,190px) minmax(150px,190px) 40px;}
+    .dc-hrow .dc-add-sm{grid-column:1/-1;justify-self:start;}
+  }
+  @container (max-width:760px){
+    .dc-grid,.dc-hrow{grid-template-columns:1fr 1fr;}
+    .dc-grid>:first-child,.dc-head>.dc-headmain{grid-column:1/-1;}
+    .dc-head .dc-col{display:none;}
+    .dc-slotlabel{padding-left:0;grid-column:1/-1;}
+    .dc-topbar h2{font-size:16px;}
+  }
+
   .rule-pill.eid{background:var(--purple-soft);color:#5b21b6;border-color:#ddd6fe;}
   .rule-pill.ramadan{background:var(--green-soft);color:#15803d;border-color:#bbf7d0;}
 
@@ -268,7 +330,7 @@
 main{max-width:1320px;padding:24px 30px 64px;}
 
 #validatorPanel .top-grid{
-  grid-template-columns:1fr;
+  grid-template-columns:minmax(0,1fr);
   gap:14px;
 }
 #validatorPanel .rules-panel{width:100%;}
@@ -1553,41 +1615,49 @@ main>.app-tabs>*{flex-shrink:0 !important;}
       </div>
     </div>
 
-    <div class="ramadan-panel">
-    <div>
-      <div class="tag">Ramadan configuration</div>
-      <h3>Ramadan overtime period</h3>
-      <p>While a roster date falls inside this range, staff with Religion <code style="font-family:var(--mono)">IS</code> get OT calculated purely from Actual Working Hours: <code style="font-family:var(--mono)">OT = MIN(Actual Working Hrs, 8:30) − 6:00</code>, floored at 0 — the scheduled/Dispatched duration is never used to gate or cap this. <code style="font-family:var(--mono)">NO-IS</code> staff are unaffected and keep the standard dispatch-based rules. Update these dates each year — no code changes needed.</p>
-    </div>
-    <div class="ramadan-fields">
-      <div class="ramadan-field">
-        <label for="ramadanStart">Start date</label>
-        <input type="date" id="ramadanStart">
+    <section class="dc-shell" id="dcShell" aria-label="Ramadan and holiday dates configuration">
+      <div class="dc-topbar">
+        <span class="dc-topicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></span><span class="dc-vr dc-vr-light"></span>
+        <h2>Ramadan &amp; Holiday Dates Configuration</h2>
+        <button type="button" class="dc-info-btn" id="dcInfoBtn" aria-expanded="false" aria-controls="dcInfoPanel" title="How these dates are used"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg></button>
       </div>
-      <div class="ramadan-field">
-        <label for="ramadanEnd">End date</label>
-        <input type="date" id="ramadanEnd">
+      <div class="dc-info" id="dcInfoPanel" hidden>
+        <p><b>Ramadan:</b> While a roster date falls inside a Ramadan range, staff with Religion <code>IS</code> get OT calculated purely from Actual Working Hours: <code>OT = MIN(Actual Working Hrs, 8:30) − 6:00</code>, floored at 0 — the scheduled/Dispatched duration is never used to gate or cap this. <code>NO-IS</code> staff are unaffected and keep the standard dispatch-based rules. The Under Time tab also uses these dates: IS staff are required 6:00 during Ramadan.</p>
+        <p><b>Holidays:</b> For roster dates inside any holiday range, OT is calculated directly from the Actual Biometric working time: the full working time (capped at the Dispatched duration, same 12:00 ceiling as normal) counts as OT — no baseline deduction. Applies to all staff regardless of Religion. All four holiday types share this identical rule.</p>
+        <p><b>Years:</b> Use “Add another year / period” to keep several years side by side (for example 2026 and 2027). A date counts when it falls inside any range, so old months can be re-run at any time. Press <b>Save dates</b> after editing.</p>
       </div>
-    </div>
-    <span class="ramadan-badge" id="ramadanBadge">Not configured</span>
-    <div class="dc-extra-wrap">
-      <div class="dc-extra" id="xr_host_ramadan"></div>
-      <button type="button" class="dc-add" data-dc-add="ramadan">+ Add another year / period</button>
-    </div>
-  </div>
 
-  <div class="holiday-panel">
-    <div class="tag">Holiday configuration</div>
-    <h3>Full-day overtime holidays</h3>
-    <p>For roster dates inside any of the ranges below, OT is calculated directly from the Actual Biometric working time: the full working time (capped at the Dispatched duration, same 12:00 ceiling as normal) counts as OT — no baseline deduction. Applies to all staff regardless of Religion. All four holiday types below share this identical calculation rule. Update these dates each year — no code changes needed.</p>
-    <div class="holiday-rows" id="holidayRows"></div>
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;position:relative;z-index:1;">
-      <button class="bvh-btn" id="dateCfgSaveBtn" type="button">💾 Save dates</button>
-      <span id="dateCfgSaveMsg" style="font-size:12px;font-weight:600"></span>
-      <button class="bvh-btn" id="sbDateSyncBtn" type="button" style="display:none">☁ Sync Ramadan &amp; holiday dates</button>
-      <div class="bvh-msg" id="dateCfgSyncMsg" style="margin-top:0"></div>
-    </div>
-  </div>
+      <div class="dc-card dc-ramadan">
+        <div class="dc-grid dc-head">
+          <div class="dc-headmain"><span class="dc-bigicon dc-bigicon-amber"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/><path d="m17.5 4 .9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/></svg></span><span class="dc-vr"></span>
+            <div><h3>Ramadan overtime period</h3><p>Ramadan overtime calculation applies within the configured dates.</p></div></div>
+          <span class="dc-col">Start date</span><span class="dc-col">End date</span><span class="dc-col">Status</span><span></span>
+        </div>
+        <div class="dc-grid dc-row">
+          <div class="dc-summarycell"><span class="dc-tile dc-tile-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></span><span class="dc-summary" id="ramadanSummary">Not configured</span></div>
+          <div class="dc-cell"><input type="date" id="ramadanStart" aria-label="Ramadan start date"></div>
+          <div class="dc-cell"><input type="date" id="ramadanEnd" aria-label="Ramadan end date"></div>
+          <span class="dc-pill ramadan-badge" id="ramadanBadge">Not configured</span>
+          <button type="button" class="dc-trash" data-dc-clear="ramadanStart,ramadanEnd" title="Clear these dates" aria-label="Clear Ramadan dates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 1.8h6A2 2 0 0 0 17 19l1-12M9 7V4.5h6V7"/></svg></button>
+        </div>
+        <div class="dc-extra" id="xr_host_ramadan"></div>
+        <button type="button" class="dc-add dc-add-amber" data-dc-add="ramadan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add another year / period</button>
+      </div>
+
+      <div class="dc-card dc-holiday">
+        <div class="dc-headmain dc-headsolo"><span class="dc-bigicon dc-bigicon-purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-9"/><path d="M12 12c-1-3.5-4-5-7-4.5 2 .3 3.3 1.2 4.2 2.6M12 12c1-3.5 4-5 7-4.5-2 .3-3.3 1.2-4.2 2.6M12 12c0-3.4-1.6-5.6-3.8-6.8M12 12c0-3.4 1.6-5.6 3.8-6.8"/><path d="M4 20l8-3 8 3"/></svg></span><span class="dc-vr"></span>
+          <div><h3>Holiday configuration</h3><div class="dc-sub">Full-day overtime holidays</div></div></div>
+        <p class="dc-desc">For roster dates inside any holiday range, OT is calculated directly from the actual date, within the full working time.</p>
+        <div class="dc-hlist" id="holidayRows"></div>
+      </div>
+
+      <div class="dc-footer">
+        <button class="dc-save" id="dateCfgSaveBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg> Save dates</button>
+        <span class="dc-vr"></span>
+        <button class="dc-sync" id="sbDateSyncBtn" type="button" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.3L3 9M4 13a8 8 0 0 0 14.5 4.3L21 15"/><path d="M3 4v5h5M21 20v-5h-5"/></svg> Sync Ramadan &amp; holiday dates</button>
+        <div class="dc-msgs"><span id="dateCfgSaveMsg" class="dc-savemsg"></span><div class="bvh-msg" id="dateCfgSyncMsg" style="margin-top:0"></div></div>
+      </div>
+    </section>
 
   <div class="upload-actions">
     <div class="dropzone" id="dropzone">
@@ -2832,8 +2902,10 @@ function isDateInRamadan(dateStr, range) {
   return dcInAny(d, range);
 }
 function dcBadgeText(all, mainStart, mainEnd) {
-  return all.length > 1 ? `Active · ${all.length} ranges` : `Active ${mainStart} → ${mainEnd}`;
+  return all.length > 1 ? `Active · ${all.length} ranges` : 'Active';
 }
+function dcFmtIso(v) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? m[3] + '.' + m[2] + '.' + m[1] : ''; }
+function dcRangeLabel(a, b) { return a === b ? dcFmtIso(a) : dcFmtIso(a) + ' – ' + dcFmtIso(b); }
 function isReligionIS(raw) {
   return typeof raw === 'string' && raw.trim().toUpperCase() === 'IS';
 }
@@ -2846,6 +2918,11 @@ function updateRamadanBadge() {
   } else {
     badge.textContent = dcBadgeText(range.all, el('ramadanStart').value, el('ramadanEnd').value);
     badge.classList.add('active');
+  }
+  const sm = el('ramadanSummary');
+  if (sm) {
+    const a = el('ramadanStart').value, b = el('ramadanEnd').value;
+    sm.textContent = a && b ? dcRangeLabel(a, b) + (range && range.all.length > 1 ? '  (+' + (range.all.length - 1) + ' more)' : '') : (range ? 'Additional period set' : 'Not configured');
   }
 }
 
@@ -2908,30 +2985,25 @@ function updateHolidayBadge(id) {
     badge.textContent = 'Not configured';
     badge.classList.remove('active');
   } else {
-    badge.textContent = (HOLIDAY_TYPES.find(x => x.id === id) || {}).single && range.all.length === 1 ? `Active ${el(`holiday_${id}_start`).value}` : dcBadgeText(range.all, el(`holiday_${id}_start`).value, el(`holiday_${id}_end`).value);
+    badge.textContent = dcBadgeText(range.all, el(`holiday_${id}_start`).value, el(`holiday_${id}_end`).value);
+    badge.title = range.all.map(r => dcRangeLabel(new Date(r.start).toISOString().slice(0, 10), new Date(r.end).toISOString().slice(0, 10))).join('\n');
     badge.classList.add('active');
   }
 }
 function renderHolidayRows() {
   const container = el('holidayRows');
+  const ICONS = {"eidElfitr": "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M12 2.5c.5 1 .9 1.6 1.6 2.3C16 6.4 17.5 8 17.5 10H6.5C6.5 8 8 6.4 10.4 4.8 11.1 4.1 11.5 3.5 12 2.5zM5 11h14v1.5H5zM6 13h12v8H6zM3 10.5h2V21H3zM19 10.5h2V21h-2z\"/></svg>", "eidAldah": "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M12 2.5c.5 1 .9 1.6 1.6 2.3C16 6.4 17.5 8 17.5 10H6.5C6.5 8 8 6.4 10.4 4.8 11.1 4.1 11.5 3.5 12 2.5zM5 11h14v1.5H5zM6 13h12v8H6zM3 10.5h2V21H3zM19 10.5h2V21h-2z\"/></svg>", "foundingDay": "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M12 2 6.5 9.5h3L5 15.5h4.5L5.5 20H11v2h2v-2h5.5L14.5 15.5H19l-4.500-6h3z\"/></svg>", "nationalDay": "<svg viewBox=\"0 0 28 20\" aria-hidden=\"true\"><rect width=\"28\" height=\"20\" rx=\"2.5\" fill=\"#0b7a43\"/><path d=\"M7 7h14M8 14.2h12M18.500 12.200l3 2-3 .4\" stroke=\"#fff\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"};
   container.innerHTML = HOLIDAY_TYPES.map(h => `
-    <div class="holiday-row">
-      <span class="holiday-name">${esc(h.label)}</span>
-      <div class="holiday-fields">
-        <div class="holiday-field">
-          <label for="holiday_${h.id}_start">${h.single ? 'Date' : 'Start'}</label>
-          <input type="date" id="holiday_${h.id}_start">
-        </div>
-        <div class="holiday-field"${h.single ? ' style="display:none"' : ''}>
-          <label for="holiday_${h.id}_end">End</label>
-          <input type="date" id="holiday_${h.id}_end">
-        </div>
+    <div class="dc-hitem">
+      <div class="dc-grid dc-hrow">
+        <div class="dc-hname"><span class="dc-tile ${h.id === 'nationalDay' ? 'dc-tile-flag' : 'dc-tile-purple'}">${ICONS[h.id]}</span><span>${esc(h.label)}</span></div>
+        <div class="dc-cell"><label for="holiday_${h.id}_start">${h.single ? 'Date' : 'Start date'}</label><input type="date" id="holiday_${h.id}_start"></div>
+        <div class="dc-cell"${h.single ? ' style="visibility:hidden"' : ''}><label for="holiday_${h.id}_end">End date</label><input type="date" id="holiday_${h.id}_end"></div>
+        <span class="dc-pill holiday-badge" id="holiday_${h.id}_badge">Not configured</span>
+        <button type="button" class="dc-trash" data-dc-clear="holiday_${h.id}_start,holiday_${h.id}_end" title="Clear these dates" aria-label="Clear ${esc(h.label)} dates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 1.8h6A2 2 0 0 0 17 19l1-12M9 7V4.5h6V7"/></svg></button>
+        <button type="button" class="dc-add dc-add-purple dc-add-sm" data-dc-add="holiday.${h.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add another year / period</button>
       </div>
-      <span class="holiday-badge" id="holiday_${h.id}_badge">Not configured</span>
-      <div class="dc-extra-wrap">
-        <div class="dc-extra" id="xr_host_holiday.${h.id}"></div>
-        <button type="button" class="dc-add" data-dc-add="holiday.${h.id}">+ Add another year / period</button>
-      </div>
+      <div class="dc-extra" id="xr_host_holiday.${h.id}"></div>
     </div>
   `).join('');
 }
@@ -3039,9 +3111,10 @@ function dcSlotRender(k, start, end, visible) {
   if (!host) return false;
   let row = document.getElementById(ids.rowId);
   if (!row) {
-    row = document.createElement('div'); row.className = 'dc-slot'; row.id = ids.rowId;
+    row = document.createElement('div'); row.id = ids.rowId;
     const single = dcIsSingle(setting);
-    row.innerHTML = '<label for="' + ids.startId + '">' + (single ? 'Date' : 'Start') + '</label><input type="date" id="' + ids.startId + '">' + (single ? '<input type="date" id="' + ids.endId + '" style="display:none">' : '<label for="' + ids.endId + '">End</label><input type="date" id="' + ids.endId + '">') + '<button type="button" class="dc-del">✕ Remove</button>';
+    row.className = 'dc-grid dc-slot';
+    row.innerHTML = '<span class="dc-slotlabel">Additional ' + (single ? 'date' : 'period') + '</span><div class="dc-cell"><input type="date" id="' + ids.startId + '" aria-label="' + (single ? 'Date' : 'Start date') + '"></div>' + (single ? '<div class="dc-cell" style="visibility:hidden"><input type="date" id="' + ids.endId + '"></div>' : '<div class="dc-cell"><input type="date" id="' + ids.endId + '" aria-label="End date"></div>') + '<span></span><button type="button" class="dc-trash dc-del" title="Remove this period" aria-label="Remove this period"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 1.8h6A2 2 0 0 0 17 19l1-12M9 7V4.5h6V7"/></svg></button>';
     host.appendChild(row);
     const ls = dcSlotLs(k);
     [ids.startId, ids.endId].forEach((id, i) => document.getElementById(id).addEventListener('change', () => {
@@ -3058,6 +3131,7 @@ function dcSlotRender(k, start, end, visible) {
   if (start !== undefined) document.getElementById(ids.startId).value = start || '';
   if (end !== undefined) document.getElementById(ids.endId).value = end || '';
   row.style.display = visible ? '' : 'none';
+  if (visible) row.style.display = '';
   return true;
 }
 function dcSlotAdd(setting) {
@@ -3078,7 +3152,13 @@ window.dateCfgEnsureSlots = function (cloudRows) {
   if (changed) dcSaveSlotKeys(keys);
 };
 (function initExtraRanges() {
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dc-add]'); if (b) dcSlotAdd(b.getAttribute('data-dc-add')); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-dc-add]'); if (b) dcSlotAdd(b.getAttribute('data-dc-add'));
+    const c = e.target.closest && e.target.closest('[data-dc-clear]');
+    if (c) c.getAttribute('data-dc-clear').split(',').forEach(id => { const i = document.getElementById(id); if (i && i.value) { i.value = ''; i.dispatchEvent(new Event('change')); } });
+    const inf = e.target.closest && e.target.closest('#dcInfoBtn');
+    if (inf) { const pnl = document.getElementById('dcInfoPanel'); pnl.hidden = !pnl.hidden; inf.setAttribute('aria-expanded', String(!pnl.hidden)); }
+  });
   dcSlotKeys().forEach(k => {
     const ls = dcSlotLs(k); let a = '', b = ''; try { a = localStorage.getItem(ls.startLs) || ''; b = localStorage.getItem(ls.endLs) || ''; } catch (e) {}
     dcSlotRender(k, a, b, !!(a || b));

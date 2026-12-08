@@ -5848,11 +5848,41 @@ function isUtAllocationExcluded(alloc) {
   return UT_EXCLUDED_ALLOCATION_EXACT.has(s);
 }
 
+// Overtime-duty rules — used ONLY by the Under Time tab (attendance-report Under Time, Under Time from biometric records and
+// the Deduction Statement that reads them). No other tab calls these. A day is an overtime duty (never Under Time) when:
+//  1) the Dispatched code is a full-day override — RDOT / ROT / OT / RD (rest-day work, overtime call-in), or
+//  2) the scheduled duty (Dispatched start -> end, else Planned start -> end) is shorter than the fixed working hours of that
+//     position (the required duty duration used by Under Time). The same adjustments as the requirement apply: IS staff on a
+//     configured Ramadan date use 6:00, and breastfeeding staff (IDs entered in the Under Time tab) use 1:00 less (7:30).
+const UT_MIN_DUTY_MIN = 8 * 60 + 30, UT_MIN_DUTY_RAMADAN_IS_MIN = 6 * 60;   // 8:30 is only a fallback when no fixed hours are known
+function utIsOverrideDispatch(text) {
+  if (typeof text !== 'string' || !text.trim()) return false;
+  if (dispatchHasOtCode(text)) return true;                                  // OT, ROT, EOT, OT3A2 ... (existing OT-code reader)
+  return text.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean).some(t => t === 'RD' || t.startsWith('RDOT'));
+}
+// baseFixedMin = the position's UNADJUSTED fixed working hours (Column N / position table)
+function utMinDutyMinutes(religion, dateMs, id, baseFixedMin) {
+  const base = (typeof baseFixedMin === 'number' && baseFixedMin > 0) ? baseFixedMin : UT_MIN_DUTY_MIN;
+  let thr = base;
+  try {
+    const range = getRamadanRange();
+    if (range && dateMs !== null && dateMs !== undefined && dcInAny(dateMs, range) && isReligionIS(String(religion || ''))) thr = Math.min(thr, UT_MIN_DUTY_RAMADAN_IS_MIN);
+  } catch (e) { /* Ramadan not configured */ }
+  try {
+    if (id !== undefined && id !== null && utbBfSet().has(String(normalizeEmployeeKey(id)))) thr = Math.min(thr, Math.max(0, base - 60));
+  } catch (e) { /* breastfeeding list unavailable */ }
+  return thr;
+}
+function utIsShortDuty(startMin, endMin, religion, dateMs, id, baseFixedMin) {
+  if (startMin === null || startMin === undefined || endMin === null || endMin === undefined) return false;
+  return (endMin - startMin) < utMinDutyMinutes(religion, dateMs, id, baseFixedMin);
+}
+
 function processUndertimeWorkbook() {
   const ws = utWorkbook.Sheets[utSheetName];
   const range = XLSX.utils.decode_range(ws['!ref']);
   const records = [];
-  let excludedCount = 0;
+  let excludedCount = 0, overtimeDutyCount = 0;
   for (let r = range.s.r + 1; r <= range.e.r; r++) {
     const sap = getVal(ws, r, 0);
     if (sap === undefined || sap === null || sap === '') continue;
@@ -5927,6 +5957,8 @@ function processUndertimeWorkbook() {
     // Under Time is purely a duration comparison — required duty duration
     // (fixedMin) vs actual worked duration (actualMin, already crossover-
     // safe above) — never a function of clock-time start/end differences.
+    // Full-day override code (RDOT/ROT/OT/RD) or a scheduled duty below the minimum duty = overtime duty, not Under Time.
+    if (utIsOverrideDispatch(typeof dispatched === 'string' ? dispatched : '') || utIsShortDuty(dutyStartMin, dutyEndMin, religion, utbDateToMs(dateVal), sap, fixedMin)) { overtimeDutyCount++; continue; }
     const underTimeMin = Math.max(0, fixedMin - actualMin);
 
     const tags = [];
@@ -5941,7 +5973,7 @@ function processUndertimeWorkbook() {
       lateMin, earlyOutMin, fixedMin, actualMin, underTimeMin, tags
     });
   }
-  return { records, excludedCount };
+  return { records, excludedCount, overtimeDutyCount };
 }
 
 el('utAnalyzeBtn').addEventListener('click', () => {
@@ -5950,10 +5982,10 @@ el('utAnalyzeBtn').addEventListener('click', () => {
   el('utAnalyzeBtn').disabled = true;
   setTimeout(() => {
     try {
-      const { records, excludedCount } = processUndertimeWorkbook();
+      const { records, excludedCount, overtimeDutyCount } = processUndertimeWorkbook();
       utRecords = records;
       if (!utRecords.length) {
-        setUtStatus('No evaluable attendance rows were found in this file (after excluding leave/rest/training/RDOT allocation codes).', 'error');
+        setUtStatus('No evaluable attendance rows were found in this file (after excluding leave/rest/training/RDOT allocation codes' + (overtimeDutyCount ? ' and ' + overtimeDutyCount + ' overtime-duty day(s)' : '') + ').', 'error');
         el('utResults').style.display = 'none';
         return;
       }
@@ -5961,7 +5993,7 @@ el('utAnalyzeBtn').addEventListener('click', () => {
       applyUtFiltersAndRender();
       el('utResults').style.display = 'block';
       el('utDownloadBtn').disabled = false;
-      setUtStatus(`Analyzed ${utRecords.length} attendance records${excludedCount ? ` (${excludedCount} rows excluded — leave/rest/training/RDOT allocation codes)` : ''}.`, 'ok');
+      setUtStatus(`Analyzed ${utRecords.length} attendance records${excludedCount ? ` (${excludedCount} rows excluded — leave/rest/training/RDOT allocation codes)` : ''}${overtimeDutyCount ? ` · ${overtimeDutyCount} overtime-duty day(s) (RDOT/ROT/OT/RD codes, or scheduled shorter than the position's fixed working hours) left out` : ''}.`, 'ok');
     } catch (err) {
       console.error(err);
       setUtStatus('Could not analyze this file: ' + err.message, 'error');
@@ -8448,7 +8480,7 @@ function utbApplyAdjustments() {
   let nRam = 0, nBf = 0; const bfSeen = new Set();
   rows.forEach(r => {
     if (r.baseFixedMin === undefined) r.baseFixedMin = r.fixedMin;
-    r.remarks = (r.remarks || []).filter(t => t.indexOf('Required hours adjusted') !== 0);
+    r.remarks = (r.remarks || []).filter(t => t.indexOf('Required hours adjusted') !== 0 && t.indexOf('Overtime duty') !== 0);
     const base = r.baseFixedMin;
     r.fixedMin = base;
     if (base === null || base === undefined) return;
@@ -8465,16 +8497,37 @@ function utbApplyAdjustments() {
     r.fixedMin = req;
     r.remarks.push('Required hours adjusted to ' + minutesToTotalHHMM(req) + ' (normal ' + minutesToTotalHHMM(base) + '): ' + why.join('; ') + '.');
   });
+  // Overtime-duty rule (Under Time tab only; see utIsOverrideDispatch / utMinDutyMinutes): a full-day override code (RDOT/ROT/OT/RD), or a
+  // scheduled duty shorter than the position's fixed working hours (6:00 for IS in Ramadan, 7:30 for breastfeeding staff) is an overtime duty.
+  // It is taken out of Under Time (and so the Deduction Statement): no Late / Early Out / Under Time. The original Late / Early Out
+  // values are kept, so changing the Ramadan dates or the breastfeeding list re-evaluates every row correctly.
+  let nOtDuty = 0;
+  rows.forEach(r => {
+    if (r.kind !== 'ok' && r.kind !== 'overtime') return;
+    if (r.actualMin === null || r.actualMin === undefined || r.schStartMin === null || r.schStartMin === undefined || r.schEndMin === null || r.schEndMin === undefined) return;
+    if (r.baseLateMin === undefined) { r.baseLateMin = r.lateMin; r.baseEarlyMin = r.earlyMin; }
+    const thr = utMinDutyMinutes(r.religion || rel.get(String(r.id)), r.dateMs, r.id, r.baseFixedMin !== undefined ? r.baseFixedMin : r.fixedMin), dur = r.schEndMin - r.schStartMin;
+    const code = utIsOverrideDispatch(r.dispatched);
+    if (code || dur < thr) {
+      r.kind = 'overtime'; r.lateMin = null; r.earlyMin = null; r.underMin = null; nOtDuty++;
+      r.tags = ['Overtime Duty'].concat(r.review ? ['Needs Review'] : []);
+      r.remarks.push(code ? 'Overtime duty: the Dispatched code is a rest-day / overtime override (RDOT, ROT, OT or RD), so it is not counted as Late / Early Out / Under Time.'
+        : 'Overtime duty: scheduled ' + minutesToTotalHHMM(dur) + ' is less than the fixed working hours (' + minutesToTotalHHMM(thr) + ') for this position, so it is treated as overtime and not counted as Late / Early Out / Under Time.');
+    } else if (r.kind === 'overtime') { r.kind = 'ok'; r.lateMin = r.baseLateMin; r.earlyMin = r.baseEarlyMin; }
+  });
   // recompute Under Time from the adjusted requirement (only rows that have both a requirement and an actual duration)
   rows.forEach(r => {
     if (r.kind !== 'ok' || r.actualMin === null || r.actualMin === undefined || r.fixedMin === null || r.fixedMin === undefined) return;
     r.underMin = Math.max(0, r.fixedMin - r.actualMin);
-    let tags = r.tags.filter(t => t !== 'Under Time' && t !== 'No Under Time');
-    const at = tags.indexOf('Needs Review');
-    if (r.underMin > 0) { if (at >= 0) tags.splice(at, 0, 'Under Time'); else tags.push('Under Time'); }
-    if (!tags.some(t => t === 'Late' || t === 'Early Out' || t === 'Under Time')) { if (at >= 0) tags.splice(at, 0, 'No Under Time'); else tags.push('No Under Time'); }
+    const tags = [];
+    if (r.lateMin > 0) tags.push('Late');
+    if (r.earlyMin > 0) tags.push('Early Out');
+    if (r.underMin > 0) tags.push('Under Time');
+    if (!tags.length) tags.push('No Under Time');
+    if (r.review) tags.push('Needs Review');
     r.tags = tags;
   });
+  UTB.otDutyCount = nOtDuty;
   const note = el('utbAdjNote');
   if (note) note.textContent = (bf.size ? bf.size + ' breastfeeding staff ID' + (bf.size === 1 ? '' : 's') + ' entered' + (rows.length ? ' (' + bfSeen.size + ' in this report)' : '') + '. ' : '')
     + (range ? 'Ramadan (' + range.all.length + ' configured period' + (range.all.length === 1 ? '' : 's') + ') is applied to IS staff' + (rows.length ? ' (' + nRam + ' day' + (nRam === 1 ? '' : 's') + ' adjusted)' : '') + '.' : 'No Ramadan period is configured in the OT Validator tab.');
@@ -8498,7 +8551,7 @@ function utbComputeRow(sch, per, ctx) {
     schStartMin: sch ? sch.dutyStartMin : null, schEndMin: sch ? sch.dutyEndMin : null, fixedMin: sch ? sch.fixedMin : null,
     entryTs: per ? per.firstEntryTs : null, exitTs: per ? per.lastExitTs : null,
     actualMin: null, lateMin: null, earlyMin: null, underMin: null,
-    tags: [], kind: 'ok', review: false, remarks: [], source: sch ? (sch.source || '') : '',
+    tags: [], kind: 'ok', review: false, remarks: [], source: sch ? (sch.source || '') : '', dispatched: sch ? String(sch.dispatched || '') : '',
   };
   if (!per) {
     row.kind = 'missing';
@@ -8681,7 +8734,7 @@ async function utbGenerate() {
 
 // ---- display -----------------------------------------------------------------
 function utbTagClass(t) {
-  return t === 'Late' ? 'late' : t === 'Early Out' ? 'early' : t === 'Under Time' ? 'under' : t === 'No Under Time' ? 'ok'
+  return t === 'Late' ? 'late' : t === 'Early Out' ? 'early' : t === 'Under Time' ? 'under' : t === 'No Under Time' || t === 'Overtime Duty' ? 'ok'
     : t === 'Needs Review' ? 'rev' : t === 'No Schedule' ? 'nosch' : 'miss';
 }
 function utbApplyView() {
@@ -8708,6 +8761,7 @@ function utbRenderAll() {
     <div class="stat flag"><div class="n">${under.length}</div><div class="l">Under Time days</div></div>
     <div class="stat flag"><div class="n">${minutesToTotalHHMM(totalUnder)}</div><div class="l">Total Under Time (hh:mm)</div></div>
     <div class="stat flag"><div class="n">${missing}</div><div class="l">Missing / incomplete biometric</div></div>
+    <div class="stat"><div class="n">${rows.filter(r => r.kind === 'overtime').length}</div><div class="l">Overtime duty (excluded)</div></div>
     <div class="stat"><div class="n">${review}</div><div class="l">Needs review</div></div>`;
   const shown = UTB.view.slice(0, UTB_CAP);
   el('utbBody').innerHTML = shown.length ? shown.map(r => `

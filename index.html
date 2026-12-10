@@ -914,6 +914,11 @@ body.role-hr .quick-tile[data-goto="tabValidator"],body.role-hr .quick-tile[data
 .bvg-badge.low,td.bvg-c-low{background:#f1f5f9;color:#64748b;}
 td.bvg-c-crit,td.bvg-c-warn,td.bvg-c-ok,td.bvg-c-low{font-weight:800;}
 .bvg-heat td,.bvg-heat th{white-space:nowrap;}
+.bvg-chip{display:inline-block;margin:2px 5px 2px 0;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;}
+.bvg-chip.crit{background:#fee2e2;color:#b91c1c;}.bvg-chip.warn{background:#fef3c7;color:#92400e;}.bvg-chip.ok{background:#dcfce7;color:#166534;}.bvg-chip.low{background:#f1f5f9;color:#64748b;}
+.bvg-two{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+#bvgShiftTable td small{font-weight:500;opacity:.8;}
+@media (max-width:900px){.bvg-two{grid-template-columns:1fr;}}
 body.role-hr #bvgFill{display:none !important;}
 .bvg-card details{margin-top:14px;}
 .bvg-card details>summary{cursor:pointer;font-weight:700;font-size:13px;color:#1d3f7a;}
@@ -2709,6 +2714,11 @@ header{padding-left:28px !important;padding-right:28px !important;}
         <h4>Gate performance</h4>
         <div class="bvl-tablewrap"><table id="bvgTable"><thead><tr><th>#</th><th>Gate</th><th class="bvg-num">Total records</th><th class="bvg-num">Discrepancies</th><th class="bvg-num">Discrepancy %</th><th class="bvg-num">Missing Exit</th><th class="bvg-num">Missing Entry</th><th class="bvg-num">Multiple / Review</th><th class="bvg-num">Rejected rows</th><th>Level</th></tr></thead><tbody id="bvgTbody"></tbody></table></div>
         <div class="bvh-msg" id="bvgNote"></div>
+        <h4>Shift type with the most discrepancies, per gate</h4>
+        <div class="bvl-tablewrap"><table id="bvgShiftTable"><thead><tr><th rowspan="2">Gate</th><th colspan="4" style="text-align:center;border-bottom:1px solid #e1e8f3">By scan time (first Entry)</th><th rowspan="2">By roster duty code<br><small>top 3 by discrepancies</small></th></tr><tr><th class="bvg-num">Morning<br><small>04:00–11:59</small></th><th class="bvg-num">Evening<br><small>12:00–19:59</small></th><th class="bvg-num">Night<br><small>20:00–03:59</small></th><th>Highest %</th></tr></thead><tbody id="bvgShiftBody"></tbody></table></div>
+        <div class="bvh-note" id="bvgShiftNote"></div>
+        <div class="bvl-form" style="margin-top:10px"><div class="bvl-field"><label for="bvgDetailGate">Gate detail</label><select id="bvgDetailGate" style="min-width:230px"></select></div></div>
+        <div id="bvgDetail"></div>
         <details>
           <summary>Monthly trend &amp; recurring problem gates</summary>
           <div style="margin:10px 0"><button class="bvh-btn" id="bvgTrendBtn" type="button">Analyse the stored months (up to 12)</button></div>
@@ -2720,6 +2730,7 @@ header{padding-left:28px !important;padding-right:28px !important;}
             <li><strong>Total records</strong> for a gate = every valid Entry/Exit scan it captured in the month, plus any rows from that gate rejected on import (unreadable date/time, unrecognised status, missing staff ID, exact duplicate).</li>
             <li><strong>Discrepancy</strong> = a rejected row, or a scan that belongs to an attendance period flagged as an exception: <em>Missing Entry, Missing Exit, Multiple Records</em> or <em>Needs Review</em>. The stored scans are re-validated with the current Processing settings, so the same rules as the results table apply.</li>
             <li>A <em>Missing Exit/Entry</em> has no scan of its own, so it is charged to the gate that recorded the scan that <em>is</em> there. Other flagged periods are charged to every gate that recorded one of their scans. A machine that keeps dropping scans therefore shows up repeatedly, wherever the staff member next appears.</li>
+            <li><strong>Shift type</strong> is shown two ways: by <em>scan time</em> (Morning / Evening / Night from the period's first Entry) and by the <em>roster duty code</em> saved in OT History for that staff member and date. Each cell uses the same colour rules as the gates, so the shift that drives a gate's discrepancies stands out.</li>
             <li>A month contains the attendance periods that start in it (a shift beginning on the last night of a month stays in that month).</li>
             <li>Gate names are stored in this browser alongside the biometric history (and inside the backup file). Reports uploaded before this feature have no gate stored — re-upload them once to fill the history in. The cloud sync does not carry the gate.</li>
           </ul></div>
@@ -3803,7 +3814,10 @@ async function bvhAutoSave(res) {
 // ('otats-bio-gates'), so the main punch history, its cloud sync and its backup layout are untouched.
 // A month's analysis loads that month's stored punches, re-runs the normal attendance validation over them
 // and charges every flagged attendance period (and every rejected row) to the gate(s) that recorded it.
-const BVG = { DB: 'otats-bio-gates', VER: 1, available: typeof indexedDB !== 'undefined', db: null, ver: 0, months: [], last: null, seq: 0, key: '', cache: new Map(), trendData: null, UNK: 'Unknown gate' };
+const BVG = { DB: 'otats-bio-gates', VER: 1, available: typeof indexedDB !== 'undefined', db: null, ver: 0, months: [], last: null, seq: 0, key: '', cache: new Map(), trendData: null, UNK: 'Unknown gate', duty: null, dutyVer: 0 };
+const BVG_SLOTS = ['Morning', 'Evening', 'Night'];
+const BVG_SLOT_HINT = { Morning: '04:00–11:59', Evening: '12:00–19:59', Night: '20:00–03:59' };
+const BVG_NODUTY = 'No roster match';
 const BVG_LEVEL = {
   crit: { label: 'High — inspect', short: 'High', argb: 'FFFEE2E2' },
   warn: { label: 'Elevated — watch', short: 'Elevated', argb: 'FFFEF3C7' },
@@ -3910,30 +3924,63 @@ function bvgAggregate(periods, rx) {
   const G = new Map();
   const slot = g => {
     const label = g || BVG.UNK, key = label.toUpperCase();
-    if (!G.has(key)) G.set(key, { gate: label, total: 0, disc: 0, missExit: 0, missEntry: 0, review: 0, rejected: 0 });
+    if (!G.has(key)) G.set(key, { gate: label, total: 0, disc: 0, missExit: 0, missEntry: 0, review: 0, rejected: 0, slots: {}, duties: {} });
     return G.get(key);
   };
-  let punchTotal = 0, withGate = 0;
+  const bump = (o, k, flagged) => { const c = o[k] || (o[k] = { total: 0, disc: 0 }); c.total++; if (flagged) c.disc++; };
+  let punchTotal = 0, withGate = 0, dutyPunches = 0, dutyAware = false;
   for (const r of periods) {
     const b = r.status === BV_STATUS.MISS_EXIT ? 'missExit' : r.status === BV_STATUS.MISS_ENTRY ? 'missEntry' : 'review';
+    if (r.duty !== undefined) dutyAware = true;
     for (const g of (r.gates || [])) {
       punchTotal++; if (g) withGate++;
       const s = slot(g); s.total++;
       if (r.flagged) { s.disc++; s[b]++; }
+      if (r.slot) bump(s.slots, r.slot, r.flagged);
+      if (r.duty !== undefined) { if (r.duty) dutyPunches++; bump(s.duties, r.duty || BVG_NODUTY, r.flagged); }
     }
   }
   for (const x of rx) { const s = slot(x.g); s.total++; s.disc++; s.rejected++; }
-  return { rows: [...G.values()], punchTotal, withGate, rejected: rx.length, periods: periods.length };
+  return { rows: [...G.values()], punchTotal, withGate, rejected: rx.length, periods: periods.length, dutyAware, dutyPunches };
 }
-function bvgBuild(rows, rx, from, to) {
+// Scan-time shift of an attendance period, from its first Entry (an Exit-only period is placed 8.5 h before its Exit).
+function bvgSlotOf(r) {
+  const ts = r.firstEntryTs !== null ? r.firstEntryTs : r.lastExitTs - 510 * BV_MIN;
+  const m = Math.floor((((ts % BV_DAY) + BV_DAY) % BV_DAY) / BV_MIN);
+  return m >= 240 && m < 720 ? 'Morning' : m >= 720 && m < 1200 ? 'Evening' : 'Night';
+}
+function bvgTagShifts(periods, dutyMap) {
+  periods.forEach(r => {
+    r.slot = bvgSlotOf(r);
+    if (dutyMap) r.duty = dutyMap.get(normalizeEmployeeKey(r.id) + '|' + r.attDay) || '';
+  });
+}
+// Roster duty code (first line of the Dispatch cell) per staff + date, from the saved OT History / attendance schedule.
+async function bvgGetDuty() {
+  if (BVG.duty) return BVG.duty;
+  const m = new Map();
+  try {
+    const sch = await utbLoadSchedule();
+    (sch.rows || []).forEach(s => {
+      const code = String(s.dispatched || '').split(/\r?\n/)[0].trim();
+      const k = s.id + '|' + s.dateMs;
+      if (code && !m.has(k)) m.set(k, code);
+    });
+  } catch (e) { console.warn('Roster duty codes unavailable', e); }
+  BVG.duty = m; BVG.dutyVer++;
+  return m;
+}
+
+function bvgBuild(rows, rx, from, to, dutyMap) {
   let S; try { S = (bvResult && bvResult.settings) || bvReadSettings(); } catch (e) { S = { ...BV_DEFAULTS }; }
   const res = bvProcess(rows, { ts: 2, id: 0, name: 1, dir: 3, gate: 4, res: null, start: 0 }, 'ANY', S);
   const d0 = bvDayKey(from);
   const periods = res.results.filter(r => r.attDay >= d0 && r.attDay <= to);
+  bvgTagShifts(periods, dutyMap);
   return bvgAggregate(periods, rx);
 }
-async function bvgComputeMonth(ym) {
-  const ck = ym + '|' + BVH.version + '|' + BVG.ver;
+async function bvgComputeMonth(ym, dutyMap) {
+  const ck = ym + '|' + BVH.version + '|' + BVG.ver + '|' + (dutyMap ? 'D' + BVG.dutyVer : 'n');
   if (BVG.cache.has(ck)) return BVG.cache.get(ck);
   const p = ym.split('-').map(Number);
   const from = Date.UTC(p[0], p[1] - 1, 1), to = Date.UTC(p[0], p[1], 1) - 1;
@@ -3944,14 +3991,15 @@ async function bvgComputeMonth(ym) {
   const gmap = new Map(); gl.forEach(x => gmap.set(x.k, x.g));
   const rx = await bvhReq(gdb.transaction('rx').objectStore('rx').index('byTs').getAll(IDBKeyRange.bound(from, to)));
   const rows = punches.map(q => [q.id, '', bvIsoTs(q.ts), q.d === 'E' ? 'Sign-in' : 'Sign-out', gmap.get(bvhKey(q.id, q.ts, q.d)) || '']);
-  const data = bvgBuild(rows, rx, from, to);
+  const data = bvgBuild(rows, rx, from, to, dutyMap);
   data.label = bvgMonthLabel(ym); data.ym = ym;
   if (BVG.cache.size > 40) BVG.cache.clear();
   BVG.cache.set(ck, data);
   return data;
 }
-function bvgComputeCurrent() {
+function bvgComputeCurrent(dutyMap) {
   const R = bvResult;
+  bvgTagShifts(R.results, dutyMap);
   const rx = (R.recExc || []).filter(r => r.type !== 'Inconsistent Name').map(r => ({ g: r.gate || '' }));
   const data = bvgAggregate(R.results, rx);
   data.label = 'Current upload — ' + (R.fileName || 'biometric report'); data.ym = null;
@@ -3989,6 +4037,63 @@ function bvgPrepared() {
 }
 const bvgPct = v => (v >= 10 ? v.toFixed(1) : v.toFixed(2)) + '%';
 
+
+// ---- shift-type analysis per gate: scan-time slot and roster duty code, side by side ----
+function bvgCellLevel(total, disc, T, fleet) {
+  if (total < T.min) return 'low';
+  const pct = total ? disc / total * 100 : 0;
+  const rel2 = fleet > 0 && pct >= 2 * fleet && disc >= 5, rel3 = fleet > 0 && pct >= 3 * fleet && disc >= 5;
+  return (pct >= T.crit || rel3) ? 'crit' : (pct >= T.warn || rel2) ? 'warn' : 'ok';
+}
+const bvgCellPct = (c) => c.total ? c.disc / c.total * 100 : 0;
+function bvgRenderShift(P) {
+  const { rows, sum, T, data } = P;
+  const cell = c => {
+    if (!c || !c.total) return '<td class="bvg-num bvl-dim">–</td>';
+    const lv = bvgCellLevel(c.total, c.disc, T, sum.fleet);
+    return `<td class="bvg-num bvg-c-${lv}" title="${c.disc.toLocaleString()} discrepancies of ${c.total.toLocaleString()} records">${bvgPct(bvgCellPct(c))}<br><small>${c.disc.toLocaleString()} / ${c.total.toLocaleString()}</small></td>`;
+  };
+  el('bvgShiftBody').innerHTML = rows.map(r => {
+    let hi = null;
+    BVG_SLOTS.forEach(sn => { const c = r.slots[sn]; if (c && c.total >= T.min && c.disc > 0 && (!hi || bvgCellPct(c) > bvgCellPct(hi.c))) hi = { sn, c }; });
+    const hiTxt = hi ? `<span class="bvg-badge ${bvgCellLevel(hi.c.total, hi.c.disc, T, sum.fleet)}">${hi.sn}</span>` : '<span class="bvl-dim">–</span>';
+    let chips = '<span class="bvl-dim">–</span>';
+    if (data.dutyAware) {
+      const list = Object.entries(r.duties).filter(([k]) => k !== BVG_NODUTY && r.duties[k].disc > 0).sort((a, b) => b[1].disc - a[1].disc || bvgCellPct(b[1]) - bvgCellPct(a[1])).slice(0, 3);
+      chips = list.length ? list.map(([k, c]) => `<span class="bvg-chip ${bvgCellLevel(c.total, c.disc, T, sum.fleet)}" title="${c.disc.toLocaleString()} of ${c.total.toLocaleString()} records">${esc(k)} · ${c.disc.toLocaleString()} (${bvgPct(bvgCellPct(c))})</span>`).join('') : '<span class="bvl-dim">no roster-matched discrepancies</span>';
+    }
+    return `<tr><td><b>${esc(r.gate)}</b></td>${BVG_SLOTS.map(sn => cell(r.slots[sn])).join('')}<td>${hiTxt}</td><td>${chips}</td></tr>`;
+  }).join('');
+  const cov = data.punchTotal ? data.dutyPunches / data.punchTotal : 0;
+  let note = 'Scan time groups each attendance period by its first Entry: Morning 04:00–11:59, Evening 12:00–19:59, Night 20:00–03:59 (a period with only an Exit is placed 8.5 h before it). Rejected rows carry no shift, so they are left out of this table.';
+  if (!data.dutyAware) note += ' Roster duty codes are not available in this view.';
+  else if (!data.punchTotal) note += '';
+  else if (!BVG.duty || !BVG.duty.size) note += ' No roster duty codes were found — save the monthly roster to OT History (Overtime tab) to enable the roster view.';
+  else note += ` Roster duty codes were matched for ${(cov * 100).toFixed(cov >= 0.995 ? 1 : 0)}% of these scans (staff ID + duty date from the saved OT History); the rest are listed as “${BVG_NODUTY}”.`;
+  el('bvgShiftNote').textContent = note;
+  const sel = el('bvgDetailGate'), prev = sel.value;
+  sel.innerHTML = rows.map(r => `<option value="${esc(r.gate)}">${esc(r.gate)}</option>`).join('');
+  sel.value = rows.some(r => r.gate === prev) ? prev : (rows[0] ? rows[0].gate : '');
+  BVG.shiftP = P;
+  bvgRenderDetail();
+}
+function bvgRenderDetail() {
+  const P = BVG.shiftP; if (!P) return;
+  const g = P.rows.find(r => r.gate === el('bvgDetailGate').value);
+  const box = el('bvgDetail');
+  if (!g) { box.innerHTML = ''; return; }
+  const { T, sum, data } = P;
+  const line = (name, c) => { const lv = bvgCellLevel(c.total, c.disc, T, sum.fleet); return `<tr><td>${esc(name)}</td><td class="bvg-num">${c.total.toLocaleString()}</td><td class="bvg-num">${c.disc.toLocaleString()}</td><td class="bvg-num bvg-c-${lv}">${bvgPct(bvgCellPct(c))}</td><td><span class="bvg-badge ${lv}">${esc(BVG_LEVEL[lv].short)}</span></td></tr>`; };
+  const head = (a) => `<thead><tr><th>${a}</th><th class="bvg-num">Records</th><th class="bvg-num">Discrepancies</th><th class="bvg-num">%</th><th>Level</th></tr></thead>`;
+  const slotRows = BVG_SLOTS.filter(s => g.slots[s]).map(s => line(`${s} (${BVG_SLOT_HINT[s]})`, g.slots[s])).join('') || '<tr><td colspan="5" class="bvl-dim">No scans.</td></tr>';
+  let dutyBlock = '<div class="bvl-dim">Roster duty codes are not available for this view.</div>';
+  if (data.dutyAware) {
+    const dl = Object.entries(g.duties).sort((a, b) => b[1].disc - a[1].disc || b[1].total - a[1].total);
+    dutyBlock = `<div class="bvl-tablewrap" style="max-height:300px"><table>${head('Roster duty code')}<tbody>${dl.map(([k, c]) => line(k, c)).join('') || '<tr><td colspan="5" class="bvl-dim">No scans.</td></tr>'}</tbody></table></div>`;
+  }
+  box.innerHTML = `<div class="bvg-two"><div><h4 style="margin-top:6px">By scan time</h4><div class="bvl-tablewrap"><table>${head('Shift (first Entry)')}<tbody>${slotRows}</tbody></table></div></div><div><h4 style="margin-top:6px">By roster duty code</h4>${dutyBlock}</div></div>`;
+}
+
 function bvgRender() {
   const P = bvgPrepared(); if (!P) return;
   const { rows, sum, T, data } = P;
@@ -4023,6 +4128,7 @@ function bvgRender() {
   el('bvgNote').className = 'bvh-msg' + (notes.length ? ' warn' : '');
   el('bvgThr').textContent = `Colour rules: High = ${T.crit}% or more of a gate's records (or 3x the overall rate) · Elevated = ${T.warn}% or more (or 2x the overall rate) · gates under ${T.min} records are shown as Low volume and are not judged.`;
   el('bvgExport').disabled = false;
+  bvgRenderShift(P);
   if (BVG.trendData) bvgRenderTrend();
 }
 
@@ -4084,7 +4190,8 @@ async function bvgRun() {
   bvgMsg('Analysing ' + (v === 'cur' ? 'the current upload' : bvgMonthLabel(v)) + '…', '');
   try {
     await new Promise(r => setTimeout(r, 20));
-    const data = v === 'cur' ? bvgComputeCurrent() : await bvgComputeMonth(v);
+    const duty = await bvgGetDuty();
+    const data = v === 'cur' ? bvgComputeCurrent(duty) : await bvgComputeMonth(v, duty);
     if (my !== BVG.seq) return;   // a newer selection finished first
     BVG.last = { v, data };
     bvgMsg('', '');
@@ -4114,6 +4221,20 @@ async function bvgExport() {
     });
     ws.columns.forEach((c, i) => { c.width = i === 1 ? 28 : i === 9 ? 20 : 16; });
     ws.views = [{ state: 'frozen', ySplit: 4 }];
+    const wsh = wb.addWorksheet('Shift analysis');
+    wsh.addRow(['Gate', 'Basis', 'Shift type', 'Records', 'Discrepancies', 'Discrepancy %', 'Level']).font = { bold: true };
+    const addShift = (gate, basis, name, c) => {
+      const lv = bvgCellLevel(c.total, c.disc, P.T, P.sum.fleet);
+      const row = wsh.addRow([gate, basis, name, c.total, c.disc, c.total ? +(c.disc / c.total).toFixed(4) : 0, BVG_LEVEL[lv].label]);
+      row.getCell(6).numFmt = '0.00%';
+      row.getCell(6).fill = row.getCell(7).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BVG_LEVEL[lv].argb } };
+    };
+    P.rows.forEach(r => {
+      BVG_SLOTS.forEach(sn => { if (r.slots[sn]) addShift(r.gate, 'Scan time', `${sn} (${BVG_SLOT_HINT[sn]})`, r.slots[sn]); });
+      Object.entries(r.duties).sort((a, b) => b[1].disc - a[1].disc).forEach(([k, c]) => addShift(r.gate, 'Roster duty code', k, c));
+    });
+    wsh.columns.forEach((c, i) => { c.width = i === 0 ? 28 : i === 2 ? 30 : 16; });
+    wsh.views = [{ state: 'frozen', ySplit: 1 }];
     const M = bvgTrendMatrix();
     if (M && M.list.length) {
       const wt = wb.addWorksheet('Monthly trend');
@@ -4198,12 +4319,13 @@ async function bvgBackfill(fileList) {
 function bvgInit() {
   if (!el('bvgCard')) return;
   el('bvgMonth').addEventListener('change', () => bvgRunIfChanged());
-  el('bvgRefresh').addEventListener('click', () => { BVG.cache.clear(); BVG.trendData = null; el('bvgTrend').innerHTML = ''; BVG.key = ''; bvgRun(); });
+  el('bvgRefresh').addEventListener('click', () => { BVG.duty = null; BVG.cache.clear(); BVG.trendData = null; el('bvgTrend').innerHTML = ''; BVG.key = ''; bvgRun(); });
   el('bvgSort').addEventListener('change', bvgRender);
   ['bvgWarn', 'bvgCrit', 'bvgMin'].forEach(id => el(id).addEventListener('input', bvgRender));
   el('bvgExport').addEventListener('click', bvgExport);
   el('bvgTrendBtn').addEventListener('click', () => { bvgTrend().catch(e => { el('bvgTrend').innerHTML = '<div class="bvh-msg error">Trend failed: ' + esc(e.message) + '</div>'; }); });
   el('bvgExport').disabled = true;
+  el('bvgDetailGate').addEventListener('change', bvgRenderDetail);
   el('bvgFill').addEventListener('click', () => el('bvgFillInput').click());
   el('bvgFillInput').addEventListener('change', ev => { const fl = Array.from(ev.target.files || []); ev.target.value = ''; bvgBackfill(fl); });
 }

@@ -892,6 +892,33 @@ body.role-hr .quick-tile[data-goto="tabValidator"],body.role-hr .quick-tile[data
 .bvl-notes{min-width:220px;max-width:420px;font-size:11.5px;line-height:1.45;}
 .bvl-note-error{color:#b91c1c;}.bvl-note-review{color:#a65b00;}.bvl-note-info{color:#64748b;}
 
+/* ---- Gate discrepancy analysis ---- */
+.bvg-card h4{margin:18px 0 6px;font-size:13px;color:#10264d;}
+.bvg-card .summary{margin-top:14px;}
+.bvg-legend{display:flex;flex-wrap:wrap;gap:16px;font-size:11.5px;color:#4b5b76;margin:4px 0 6px;}
+.bvg-dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;}
+.bvg-dot.crit,.bvg-bar.crit{background:#dc2626;}.bvg-dot.warn,.bvg-bar.warn{background:#f59e0b;}.bvg-dot.ok,.bvg-bar.ok{background:#22c55e;}.bvg-dot.low,.bvg-bar.low{background:#94a3b8;}
+.bvg-chart{margin:6px 0 4px;max-height:480px;overflow:auto;padding-right:6px;}
+.bvg-row{display:grid;grid-template-columns:30px minmax(90px,210px) 1fr 150px;align-items:center;gap:10px;padding:4px 0;font-size:12.5px;}
+.bvg-rk{color:#7a8aa6;font-weight:700;text-align:right;}
+.bvg-name{font-weight:700;color:#10264d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.bvg-track{background:#eef2f8;border-radius:6px;height:20px;overflow:hidden;}
+.bvg-bar{height:100%;border-radius:6px;}
+.bvg-val{font-variant-numeric:tabular-nums;color:#2c3e5f;font-size:12px;white-space:nowrap;}
+.bvg-up{color:#b91c1c;font-weight:800;font-size:11px;}
+.bvg-num{text-align:right;font-variant-numeric:tabular-nums;}
+.bvg-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;}
+.bvg-badge.crit,td.bvg-c-crit{background:#fee2e2;color:#b91c1c;}
+.bvg-badge.warn,td.bvg-c-warn{background:#fef3c7;color:#92400e;}
+.bvg-badge.ok,td.bvg-c-ok{background:#dcfce7;color:#166534;}
+.bvg-badge.low,td.bvg-c-low{background:#f1f5f9;color:#64748b;}
+td.bvg-c-crit,td.bvg-c-warn,td.bvg-c-ok,td.bvg-c-low{font-weight:800;}
+.bvg-heat td,.bvg-heat th{white-space:nowrap;}
+body.role-hr #bvgFill{display:none !important;}
+.bvg-card details{margin-top:14px;}
+.bvg-card details>summary{cursor:pointer;font-weight:700;font-size:13px;color:#1d3f7a;}
+@media (max-width:720px){.bvg-row{grid-template-columns:24px 1fr 110px;}.bvg-track{grid-column:2 / 4;order:5;}}
+
 /* the app's global `button` rule sets min-height:58px / padding — neutralise it for the new dashboard controls */
 .signout-btn,.quick-tile{min-height:0;}
 @media (prefers-reduced-motion:reduce){.welcome-bar *{animation:none !important;transition:none !important;}}
@@ -2660,6 +2687,46 @@ header{padding-left:28px !important;padding-right:28px !important;}
       </div>
     </div>
 
+    <div class="payslip-table-card bvh-card bvg-card" id="bvgCard">
+      <div class="bvh-title">Gate discrepancy analysis <span class="bvh-pill">Column G · biometric machines</span></div>
+      <div class="bvh-sub">Ranks every biometric gate / machine by how many of its records end up as attendance discrepancies, month by month, from the stored history — so a faulty or badly-placed machine stands out before it keeps producing bad data.</div>
+      <div class="bvl-form">
+        <div class="bvl-field"><label for="bvgMonth">Month</label><select id="bvgMonth" style="min-width:230px"><option value="">No data yet</option></select></div>
+        <div class="bvl-field"><label for="bvgSort">Rank by</label><select id="bvgSort"><option value="count">Number of discrepancies</option><option value="pct">Discrepancy %</option></select></div>
+        <div class="bvl-field"><label for="bvgWarn">Elevated from (%)</label><input id="bvgWarn" type="number" min="0" step="0.5" value="5" style="width:110px"></div>
+        <div class="bvl-field"><label for="bvgCrit">High from (%)</label><input id="bvgCrit" type="number" min="0" step="0.5" value="10" style="width:110px"></div>
+        <div class="bvl-field"><label for="bvgMin">Min. records to judge</label><input id="bvgMin" type="number" min="0" step="5" value="20" style="width:120px"></div>
+        <div class="bvl-field bvl-btns"><button class="bvh-btn primary" id="bvgRefresh" type="button">Refresh</button><button class="bvh-btn" id="bvgExport" type="button" disabled>Export to Excel</button><button class="bvh-btn" id="bvgFill" type="button" title="Select the original biometric Excel files; the Gate (column G) is read from them and attached to the matching stored scans. Nothing else is changed.">Backfill gates from original files</button><input type="file" id="bvgFillInput" accept=".xlsx,.xls,.csv" multiple style="display:none"></div>
+      </div>
+      <div class="bvh-msg" id="bvgFillMsg" style="white-space:pre-line"></div>
+      <div class="bvh-msg" id="bvgMsg"></div>
+      <div id="bvgBody" style="display:none">
+        <div class="summary" id="bvgSummary"></div>
+        <div class="bvg-legend"><span><i class="bvg-dot crit"></i>High — inspect / maintain</span><span><i class="bvg-dot warn"></i>Elevated — watch</span><span><i class="bvg-dot ok"></i>Normal</span><span><i class="bvg-dot low"></i>Low volume (not judged)</span><span><b class="bvg-up">▲</b> at least 2x the overall rate</span></div>
+        <div class="bvh-note" id="bvgThr" style="margin:0 0 4px"></div>
+        <h4>Discrepancy ranking</h4>
+        <div class="bvg-chart" id="bvgChart"></div>
+        <h4>Gate performance</h4>
+        <div class="bvl-tablewrap"><table id="bvgTable"><thead><tr><th>#</th><th>Gate</th><th class="bvg-num">Total records</th><th class="bvg-num">Discrepancies</th><th class="bvg-num">Discrepancy %</th><th class="bvg-num">Missing Exit</th><th class="bvg-num">Missing Entry</th><th class="bvg-num">Multiple / Review</th><th class="bvg-num">Rejected rows</th><th>Level</th></tr></thead><tbody id="bvgTbody"></tbody></table></div>
+        <div class="bvh-msg" id="bvgNote"></div>
+        <details>
+          <summary>Monthly trend &amp; recurring problem gates</summary>
+          <div style="margin:10px 0"><button class="bvh-btn" id="bvgTrendBtn" type="button">Analyse the stored months (up to 12)</button></div>
+          <div id="bvgTrend"></div>
+        </details>
+        <details>
+          <summary>How discrepancies are counted</summary>
+          <div class="bv-how"><ul>
+            <li><strong>Total records</strong> for a gate = every valid Entry/Exit scan it captured in the month, plus any rows from that gate rejected on import (unreadable date/time, unrecognised status, missing staff ID, exact duplicate).</li>
+            <li><strong>Discrepancy</strong> = a rejected row, or a scan that belongs to an attendance period flagged as an exception: <em>Missing Entry, Missing Exit, Multiple Records</em> or <em>Needs Review</em>. The stored scans are re-validated with the current Processing settings, so the same rules as the results table apply.</li>
+            <li>A <em>Missing Exit/Entry</em> has no scan of its own, so it is charged to the gate that recorded the scan that <em>is</em> there. Other flagged periods are charged to every gate that recorded one of their scans. A machine that keeps dropping scans therefore shows up repeatedly, wherever the staff member next appears.</li>
+            <li>A month contains the attendance periods that start in it (a shift beginning on the last night of a month stays in that month).</li>
+            <li>Gate names are stored in this browser alongside the biometric history (and inside the backup file). Reports uploaded before this feature have no gate stored — re-upload them once to fill the history in. The cloud sync does not carry the gate.</li>
+          </ul></div>
+        </details>
+      </div>
+    </div>
+
     <div id="bvResults" style="display:none">
       <div class="summary" id="bvSummary"></div>
 
@@ -3593,6 +3660,7 @@ async function bvhDeleteBatch(batchId) {
   rq.onsuccess = () => { const c = rq.result; if (c) { ps.delete(c.primaryKey); c.continue(); } };
   tx.objectStore('batches').delete(batchId);
   await bvhDone(tx); BVH.version++;
+  try { await bvgDeleteBatch(batchId); } catch (e) { console.warn(e); }
 }
 async function bvhClear() {
   if (window.OTATS_ROLE && window.OTATS_ROLE.readOnly) throw new Error('View-only access: this action is not available for your role.');
@@ -3600,6 +3668,7 @@ async function bvhClear() {
   const tx = db.transaction(['punches', 'batches'], 'readwrite');
   tx.objectStore('punches').clear(); tx.objectStore('batches').clear();
   await bvhDone(tx); BVH.version++;
+  try { await bvgClear(); } catch (e) { console.warn(e); }
 }
 async function bvhExport() {
   const db = await bvhOpen();
@@ -3607,7 +3676,7 @@ async function bvhExport() {
   const batches = await bvhReq(db.transaction('batches').objectStore('batches').getAll());
   const bIdx = new Map(batches.map((b, i) => [b.id, i]));
   return { app: 'otats-biometric-history', v: 1, exportedAt: new Date().toISOString(), batches,
-    punches: punches.map(p => [p.id, p.ts, p.d, bIdx.has(p.b) ? bIdx.get(p.b) : -1]) };
+    punches: punches.map(p => [p.id, p.ts, p.d, bIdx.has(p.b) ? bIdx.get(p.b) : -1]), ...(await bvgExportData().catch(() => ({}))) };
 }
 async function bvhImport(obj) {
   if (window.OTATS_ROLE && window.OTATS_ROLE.readOnly) throw new Error('View-only access: this action is not available for your role.');
@@ -3626,6 +3695,7 @@ async function bvhImport(obj) {
   await bvhDone(tx);
   const after = await bvhReq(db.transaction('punches').objectStore('punches').count());
   BVH.version++;
+  try { await bvgImportData(obj); } catch (e) { console.warn('Gate data in the backup could not be restored', e); }
   return { read: n, added: after - before };
 }
 
@@ -3677,6 +3747,7 @@ async function bvhRefreshCard() {
       : 'Empty — process a biometric report below and it will be saved here automatically.';
     el('bvhExport').disabled = !st.total; el('bvhClear').disabled = !st.total; el('bvhList').disabled = !st.total;
     bvlSync(st);
+    try { bvgSync(st); } catch (e) { console.warn('Gate analysis refresh failed', e); }
     const tb = el('bvhBatchBody');
     tb.innerHTML = st.batches.map(b => `<tr><td>${esc(b.file)}</td><td class="num">${esc(new Date(b.at).toLocaleString())}</td><td class="num">${b.live.toLocaleString()}</td><td class="num">${esc(bvFmtDate(b.minTs))} → ${esc(bvFmtDate(b.maxTs))}</td><td><button class="bvh-btn danger" data-del="${esc(b.id)}" type="button">Remove</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty-note">No stored uploads.</td></tr>';
     tb.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', async () => {
@@ -3721,11 +3792,422 @@ async function bvhAutoSave(res) {
   if (!BVH.available || !el('bvhAuto').checked || !res.stats.usableRecords) return;
   try {
     const r = await bvhSaveResult(res, res.fileName);
+    try { await bvgSave(res, res.fileName, r.batchId); } catch (ge) { console.warn('Gate data could not be stored', ge); }
     await bvhIntegrityCheck(r, res.fileName);
     bvhMsg(`Saved to history: ${r.added.toLocaleString()} new punch${r.added === 1 ? '' : 'es'}${r.refreshed ? `, ${r.refreshed.toLocaleString()} already stored (not duplicated)` : ''}.`, 'ok');
   } catch (e) { bvhMsg('The report was processed but could not be saved to the history: ' + e.message, 'error'); }
   bvhRefreshCard(); if (analysis) otUpdateBvBanner();
 }
+// ---- Gate discrepancy analysis (Column G = Gate / biometric machine) -------------------------------------
+// The gate of every usable punch, and of every row rejected on import, is kept in a SEPARATE small database
+// ('otats-bio-gates'), so the main punch history, its cloud sync and its backup layout are untouched.
+// A month's analysis loads that month's stored punches, re-runs the normal attendance validation over them
+// and charges every flagged attendance period (and every rejected row) to the gate(s) that recorded it.
+const BVG = { DB: 'otats-bio-gates', VER: 1, available: typeof indexedDB !== 'undefined', db: null, ver: 0, months: [], last: null, seq: 0, key: '', cache: new Map(), trendData: null, UNK: 'Unknown gate' };
+const BVG_LEVEL = {
+  crit: { label: 'High — inspect', short: 'High', argb: 'FFFEE2E2' },
+  warn: { label: 'Elevated — watch', short: 'Elevated', argb: 'FFFEF3C7' },
+  ok:   { label: 'Normal', short: 'Normal', argb: 'FFDCFCE7' },
+  low:  { label: 'Low volume', short: 'Low volume', argb: 'FFF1F5F9' },
+};
+const BVG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+function bvgOpen() {
+  if (!BVG.available) return Promise.reject(new Error('This browser does not support IndexedDB, so gate data cannot be stored here.'));
+  if (BVG.db) return Promise.resolve(BVG.db);
+  return new Promise((resolve, reject) => {
+    const rq = indexedDB.open(BVG.DB, BVG.VER);
+    rq.onupgradeneeded = () => {
+      const db = rq.result;
+      const g = db.createObjectStore('g', { keyPath: 'k' }); g.createIndex('byTs', 'ts');
+      const x = db.createObjectStore('rx', { keyPath: 'k' }); x.createIndex('byTs', 'ts'); x.createIndex('byFile', 'f'); x.createIndex('byBatch', 'b');
+    };
+    rq.onsuccess = () => { BVG.db = rq.result; BVG.db.onversionchange = () => { BVG.db.close(); BVG.db = null; }; resolve(BVG.db); };
+    rq.onerror = () => reject(rq.error || new Error('Could not open the gate database.'));
+    rq.onblocked = () => reject(new Error('The gate database is blocked by another open tab. Close the other tab and retry.'));
+  });
+}
+// Called right after a processed report is saved to the history.
+async function bvgSave(res, fileName, batchId) {
+  if (!BVG.available) return;
+  const f = fileName || 'biometric report';
+  const gl = [];
+  for (const p of (res.punches || [])) {
+    if (!p.g) continue;
+    const id = normalizeEmployeeKey(p.id);
+    if (!id || p.ts === null || (p.dir !== 'E' && p.dir !== 'X')) continue;
+    gl.push({ k: bvhKey(id, p.ts, p.dir), ts: p.ts, g: p.g });
+  }
+  const rx = (res.recExc || []).filter(r => r.type !== 'Inconsistent Name').map(r => ({
+    k: f + '|' + r.row + '|' + r.type, ts: (r.day !== null && r.day !== undefined) ? r.day : res.rep.maxTs, g: r.gate || '', t: r.type, f, b: batchId || '',
+  }));
+  if (!gl.length && !rx.length) return;
+  const db = await bvgOpen();
+  const tx = db.transaction(['g', 'rx'], 'readwrite');
+  const gs = tx.objectStore('g'), rs = tx.objectStore('rx');
+  gl.forEach(x => gs.put(x));
+  // a re-upload of the same file replaces that file's earlier rejected-row records instead of doubling them
+  const cur = rs.index('byFile').openKeyCursor(IDBKeyRange.only(f));
+  cur.onsuccess = () => { const c = cur.result; if (c) { rs.delete(c.primaryKey); c.continue(); } else rx.forEach(x => rs.put(x)); };
+  await bvhDone(tx);
+  BVG.ver++;
+}
+async function bvgClear() {
+  if (!BVG.available) return;
+  const db = await bvgOpen();
+  const tx = db.transaction(['g', 'rx'], 'readwrite');
+  tx.objectStore('g').clear(); tx.objectStore('rx').clear();
+  await bvhDone(tx); BVG.ver++;
+}
+async function bvgDeleteBatch(batchId) {
+  if (!BVG.available) return;
+  const db = await bvgOpen();
+  const tx = db.transaction(['rx'], 'readwrite');
+  const rs = tx.objectStore('rx');
+  const rq = rs.index('byBatch').openKeyCursor(IDBKeyRange.only(batchId));
+  rq.onsuccess = () => { const c = rq.result; if (c) { rs.delete(c.primaryKey); c.continue(); } };
+  await bvhDone(tx); BVG.ver++;
+}
+// Backup / restore: gate names are written once and referenced by number, so the file stays compact.
+async function bvgExportData() {
+  if (!BVG.available) return {};
+  const db = await bvgOpen();
+  const gl = await bvhReq(db.transaction('g').objectStore('g').getAll());
+  const rx = await bvhReq(db.transaction('rx').objectStore('rx').getAll());
+  const names = [], idx = new Map();
+  const nm = g => { if (!idx.has(g)) { idx.set(g, names.length); names.push(g); } return idx.get(g); };
+  return { gates: { names, map: gl.map(x => [x.k, x.ts, nm(x.g)]) }, rx: rx.map(x => [x.k, x.ts, x.g, x.t, x.f, x.b]) };
+}
+async function bvgImportData(obj) {
+  if (!BVG.available || !obj || (!obj.gates && !obj.rx)) return;
+  const db = await bvgOpen();
+  const tx = db.transaction(['g', 'rx'], 'readwrite');
+  const gs = tx.objectStore('g'), rs = tx.objectStore('rx');
+  if (obj.gates && Array.isArray(obj.gates.names) && Array.isArray(obj.gates.map)) {
+    for (const [k, ts, i] of obj.gates.map) { const g = obj.gates.names[i]; if (typeof k === 'string' && Number.isFinite(ts) && typeof g === 'string') gs.put({ k, ts, g }); }
+  }
+  if (Array.isArray(obj.rx)) for (const [k, ts, g, t, f, b] of obj.rx) { if (typeof k === 'string' && Number.isFinite(ts)) rs.put({ k, ts, g: g || '', t: t || '', f: f || '', b: b || '' }); }
+  await bvhDone(tx); BVG.ver++;
+}
+
+// ---- analysis ----
+function bvgMonthList(batches) {
+  const set = new Set();
+  for (const b of batches || []) {
+    if (!Number.isFinite(b.minTs) || !Number.isFinite(b.maxTs)) continue;
+    const a = new Date(b.minTs), z = new Date(b.maxTs);
+    let y = a.getUTCFullYear(), m = a.getUTCMonth();
+    const ey = z.getUTCFullYear(), em = z.getUTCMonth();
+    while (y < ey || (y === ey && m <= em)) { set.add(y + '-' + bvPad(m + 1)); m++; if (m > 11) { m = 0; y++; } }
+  }
+  return [...set].sort().reverse();
+}
+const bvgMonthLabel = v => { const p = v.split('-').map(Number); return BVG_MONTHS[p[1] - 1] + ' ' + p[0]; };
+const bvgMonthShort = v => { const p = v.split('-').map(Number); return BVG_MONTHS[p[1] - 1].slice(0, 3) + ' ' + p[0]; };
+
+// periods: attendance periods (each carries .gates, one entry per scan); rx: rejected rows [{ g }]
+function bvgAggregate(periods, rx) {
+  const G = new Map();
+  const slot = g => {
+    const label = g || BVG.UNK, key = label.toUpperCase();
+    if (!G.has(key)) G.set(key, { gate: label, total: 0, disc: 0, missExit: 0, missEntry: 0, review: 0, rejected: 0 });
+    return G.get(key);
+  };
+  let punchTotal = 0, withGate = 0;
+  for (const r of periods) {
+    const b = r.status === BV_STATUS.MISS_EXIT ? 'missExit' : r.status === BV_STATUS.MISS_ENTRY ? 'missEntry' : 'review';
+    for (const g of (r.gates || [])) {
+      punchTotal++; if (g) withGate++;
+      const s = slot(g); s.total++;
+      if (r.flagged) { s.disc++; s[b]++; }
+    }
+  }
+  for (const x of rx) { const s = slot(x.g); s.total++; s.disc++; s.rejected++; }
+  return { rows: [...G.values()], punchTotal, withGate, rejected: rx.length, periods: periods.length };
+}
+function bvgBuild(rows, rx, from, to) {
+  let S; try { S = (bvResult && bvResult.settings) || bvReadSettings(); } catch (e) { S = { ...BV_DEFAULTS }; }
+  const res = bvProcess(rows, { ts: 2, id: 0, name: 1, dir: 3, gate: 4, res: null, start: 0 }, 'ANY', S);
+  const d0 = bvDayKey(from);
+  const periods = res.results.filter(r => r.attDay >= d0 && r.attDay <= to);
+  return bvgAggregate(periods, rx);
+}
+async function bvgComputeMonth(ym) {
+  const ck = ym + '|' + BVH.version + '|' + BVG.ver;
+  if (BVG.cache.has(ck)) return BVG.cache.get(ck);
+  const p = ym.split('-').map(Number);
+  const from = Date.UTC(p[0], p[1] - 1, 1), to = Date.UTC(p[0], p[1], 1) - 1;
+  const lo = from - BV_DAY, hi = to + 2 * BV_DAY;   // a day either side so a shift that straddles the month edge is paired correctly
+  const punches = await bvhLoadRange(lo, hi);
+  const gdb = await bvgOpen();
+  const gl = await bvhReq(gdb.transaction('g').objectStore('g').index('byTs').getAll(IDBKeyRange.bound(lo, hi)));
+  const gmap = new Map(); gl.forEach(x => gmap.set(x.k, x.g));
+  const rx = await bvhReq(gdb.transaction('rx').objectStore('rx').index('byTs').getAll(IDBKeyRange.bound(from, to)));
+  const rows = punches.map(q => [q.id, '', bvIsoTs(q.ts), q.d === 'E' ? 'Sign-in' : 'Sign-out', gmap.get(bvhKey(q.id, q.ts, q.d)) || '']);
+  const data = bvgBuild(rows, rx, from, to);
+  data.label = bvgMonthLabel(ym); data.ym = ym;
+  if (BVG.cache.size > 40) BVG.cache.clear();
+  BVG.cache.set(ck, data);
+  return data;
+}
+function bvgComputeCurrent() {
+  const R = bvResult;
+  const rx = (R.recExc || []).filter(r => r.type !== 'Inconsistent Name').map(r => ({ g: r.gate || '' }));
+  const data = bvgAggregate(R.results, rx);
+  data.label = 'Current upload — ' + (R.fileName || 'biometric report'); data.ym = null;
+  return data;
+}
+
+// ---- thresholds / colours ----
+function bvgSettings() {
+  const n = (id, d) => { const v = parseFloat(el(id).value); return Number.isFinite(v) && v >= 0 ? v : d; };
+  return { warn: n('bvgWarn', 5), crit: n('bvgCrit', 10), min: n('bvgMin', 20) };
+}
+// Absolute limits (warning / high %) plus a relative test: a gate at 2x the fleet's overall rate is "elevated",
+// 3x is "high" — so one machine standing out from the others is caught even when every rate is low.
+function bvgLevels(rows, T) {
+  const tot = rows.reduce((a, r) => a + r.total, 0), dis = rows.reduce((a, r) => a + r.disc, 0);
+  const fleet = tot ? dis / tot * 100 : 0;
+  rows.forEach(r => {
+    r.pct = r.total ? r.disc / r.total * 100 : 0;
+    r.outlier = false;
+    if (r.total < T.min) { r.level = 'low'; return; }
+    const rel2 = fleet > 0 && r.pct >= 2 * fleet && r.disc >= 5, rel3 = fleet > 0 && r.pct >= 3 * fleet && r.disc >= 5;
+    r.outlier = rel2;
+    r.level = (r.pct >= T.crit || rel3) ? 'crit' : (r.pct >= T.warn || rel2) ? 'warn' : 'ok';
+  });
+  return { tot, dis, fleet };
+}
+function bvgPrepared() {
+  const L = BVG.last; if (!L) return null;
+  const T = bvgSettings();
+  const rows = L.data.rows.map(r => ({ ...r }));
+  const sum = bvgLevels(rows, T);
+  const byPct = el('bvgSort').value === 'pct';
+  rows.sort((a, b) => ((a.level === 'low') - (b.level === 'low')) * (byPct ? 1 : 0) || (byPct ? (b.pct - a.pct || b.disc - a.disc) : (b.disc - a.disc || b.pct - a.pct)) || a.gate.localeCompare(b.gate));
+  return { rows, sum, T, data: L.data };
+}
+const bvgPct = v => (v >= 10 ? v.toFixed(1) : v.toFixed(2)) + '%';
+
+function bvgRender() {
+  const P = bvgPrepared(); if (!P) return;
+  const { rows, sum, T, data } = P;
+  const worst = rows.find(r => r.level !== 'low') || rows[0];
+  const nHigh = rows.filter(r => r.level === 'crit').length, nWarn = rows.filter(r => r.level === 'warn').length;
+  el('bvgBody').style.display = '';
+  el('bvgSummary').innerHTML = `
+    <div class="stat"><div class="n">${rows.length.toLocaleString()}</div><div class="l">Gates / machines<br>${esc(data.label)}</div></div>
+    <div class="stat"><div class="n">${sum.tot.toLocaleString()}</div><div class="l">Total records<br>scans + rejected rows</div></div>
+    <div class="stat flag"><div class="n">${sum.dis.toLocaleString()}</div><div class="l">Discrepancies<br>${bvgPct(sum.fleet)} overall rate</div></div>
+    <div class="stat" style="color:#b91c1c"><div class="n">${nHigh}</div><div class="l">Gates at High level<br>${nWarn} more at Elevated</div></div>
+    <div class="stat"><div class="n" style="font-size:20px">${worst ? esc(worst.gate) : '—'}</div><div class="l">Top-ranked gate<br>${worst ? worst.disc.toLocaleString() + ' discrepancies · ' + bvgPct(worst.pct) : ''}</div></div>`;
+  const max = Math.max(1, ...rows.map(r => el('bvgSort').value === 'pct' ? r.pct : r.disc));
+  el('bvgChart').innerHTML = rows.map((r, i) => {
+    const v = el('bvgSort').value === 'pct' ? r.pct : r.disc;
+    return `<div class="bvg-row" title="${esc(r.gate)} — ${r.disc.toLocaleString()} of ${r.total.toLocaleString()} records (${bvgPct(r.pct)}) · ${esc(BVG_LEVEL[r.level].label)}">
+      <div class="bvg-rk">${i + 1}</div><div class="bvg-name">${esc(r.gate)}</div>
+      <div class="bvg-track"><div class="bvg-bar ${r.level}" style="width:${v > 0 ? Math.max(1.5, v / max * 100) : 0}%"></div></div>
+      <div class="bvg-val"><b>${r.disc.toLocaleString()}</b> · ${bvgPct(r.pct)}${r.outlier ? ' <span class="bvg-up" title="At least 2x the overall discrepancy rate of all gates">▲</span>' : ''}</div></div>`;
+  }).join('') || '<div class="bvl-dim">No gate data for this selection.</div>';
+  el('bvgTbody').innerHTML = rows.map((r, i) => `<tr>
+    <td class="bvg-num">${i + 1}</td><td><b>${esc(r.gate)}</b></td>
+    <td class="bvg-num">${r.total.toLocaleString()}</td><td class="bvg-num">${r.disc.toLocaleString()}</td>
+    <td class="bvg-num bvg-c-${r.level}">${bvgPct(r.pct)}</td>
+    <td class="bvg-num">${r.missExit.toLocaleString()}</td><td class="bvg-num">${r.missEntry.toLocaleString()}</td><td class="bvg-num">${r.review.toLocaleString()}</td><td class="bvg-num">${r.rejected.toLocaleString()}</td>
+    <td><span class="bvg-badge ${r.level}">${esc(BVG_LEVEL[r.level].label)}</span>${r.outlier ? ' <span class="bvg-up" title="At least 2x the overall discrepancy rate of all gates">▲ vs fleet</span>' : ''}</td></tr>`).join('');
+  const cov = data.punchTotal ? data.withGate / data.punchTotal : 0;
+  const notes = [];
+  if (data.punchTotal && cov < 1) notes.push(`Gate is stored for ${(cov * 100).toFixed(cov >= 0.995 ? 1 : 0)}% of this selection's scans — the rest are grouped under “${BVG.UNK}”. Re-upload the biometric report for the period (it will refresh the stored punches with their gate) to complete the picture.`);
+  if (!data.punchTotal && !data.rejected) notes.push('No records found for this selection.');
+  el('bvgNote').textContent = notes.join(' ');
+  el('bvgNote').className = 'bvh-msg' + (notes.length ? ' warn' : '');
+  el('bvgThr').textContent = `Colour rules: High = ${T.crit}% or more of a gate's records (or 3x the overall rate) · Elevated = ${T.warn}% or more (or 2x the overall rate) · gates under ${T.min} records are shown as Low volume and are not judged.`;
+  el('bvgExport').disabled = false;
+  if (BVG.trendData) bvgRenderTrend();
+}
+
+// ---- monthly trend / recurring problem gates ----
+async function bvgTrend() {
+  const months = BVG.months.slice(0, 12).slice().reverse();   // oldest -> newest
+  if (!months.length) { el('bvgTrend').innerHTML = '<div class="bvl-dim">No stored months yet.</div>'; return; }
+  el('bvgTrend').innerHTML = '<div class="bvl-dim">Analysing ' + months.length + ' stored month(s)…</div>';
+  const out = [];
+  for (const ym of months) { await new Promise(r => setTimeout(r, 0)); out.push(await bvgComputeMonth(ym)); }
+  BVG.trendData = { months, data: out };
+  bvgRenderTrend();
+}
+function bvgTrendMatrix() {
+  const TD = BVG.trendData; if (!TD) return null;
+  const T = bvgSettings();
+  const perMonth = TD.data.map(d => { const rows = d.rows.map(r => ({ ...r })); bvgLevels(rows, T); const m = new Map(); rows.forEach(r => m.set(r.gate.toUpperCase(), r)); return m; });
+  const gates = new Map();
+  TD.data.forEach(d => d.rows.forEach(r => { const k = r.gate.toUpperCase(); const g = gates.get(k) || { gate: r.gate, disc: 0 }; g.disc += r.disc; gates.set(k, g); }));
+  const list = [...gates.entries()].sort((a, b) => b[1].disc - a[1].disc).map(([k, g]) => {
+    const cells = perMonth.map(m => m.get(k) || null);
+    const recent = cells.slice(-3).filter(c => c && c.level !== 'low');
+    const bad = recent.filter(c => c.level === 'crit' || c.level === 'warn').length;
+    return { gate: g.gate, disc: g.disc, cells, recurring: bad >= 2 };
+  });
+  return { months: TD.months, list };
+}
+function bvgRenderTrend() {
+  const M = bvgTrendMatrix(); if (!M) return;
+  if (!M.list.length) { el('bvgTrend').innerHTML = '<div class="bvl-dim">No gate data in the stored months. Upload reports that include the Gate column.</div>'; return; }
+  el('bvgTrend').innerHTML = `<div class="bvl-tablewrap" style="max-height:420px"><table class="bvg-heat"><thead><tr><th>Gate</th>${M.months.map(m => `<th>${esc(bvgMonthShort(m))}</th>`).join('')}<th>Total disc.</th><th>Recurring?</th></tr></thead><tbody>` +
+    M.list.map(g => `<tr><td><b>${esc(g.gate)}</b></td>${g.cells.map(c => c ? `<td class="bvg-num bvg-c-${c.level}" title="${c.disc.toLocaleString()} of ${c.total.toLocaleString()} records">${bvgPct(c.pct)}</td>` : '<td class="bvg-num bvl-dim">–</td>').join('')}<td class="bvg-num">${g.disc.toLocaleString()}</td><td>${g.recurring ? '<span class="bvg-badge crit">⚠ Recurring</span>' : ''}</td></tr>`).join('') +
+    `</tbody></table></div><p class="bvh-note">Recurring = High or Elevated in at least 2 of the latest 3 months that have data. Cells show each gate's discrepancy rate for that month; hover a cell for the counts.</p>`;
+}
+
+// ---- run / sync / UI ----
+function bvgMsg(msg, kind) { const m = el('bvgMsg'); if (!m) return; m.textContent = msg || ''; m.className = 'bvh-msg' + (kind ? ' ' + kind : ''); }
+function bvgKey() {
+  const v = el('bvgMonth').value;
+  return v + '|' + BVH.version + '|' + BVG.ver + '|' + (v === 'cur' && bvResult ? (bvResult.fileName || '') + ':' + bvResult.stats.totalRecords : '');
+}
+function bvgBuildOptions() {
+  const sel = el('bvgMonth'); if (!sel) return;
+  const prev = sel.value;
+  const opts = [];
+  if (bvResult && bvResult.results && bvResult.results.length) opts.push(['cur', 'Current upload (not month-filtered) — ' + (bvResult.fileName || 'report')]);
+  BVG.months.forEach(m => opts.push([m, bvgMonthLabel(m)]));
+  sel.innerHTML = opts.length ? opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('') : '<option value="">No data yet</option>';
+  const keep = opts.some(o => o[0] === prev) ? prev : (BVG.months[0] || (opts[0] && opts[0][0]) || '');
+  sel.value = keep;
+  sel.disabled = !opts.length;
+}
+function bvgRunIfChanged() { if (!el('bvgMonth')) return; const k = bvgKey(); if (k !== BVG.key) bvgRun(); }
+async function bvgRun() {
+  const sel = el('bvgMonth'); if (!sel) return;
+  const v = sel.value, my = ++BVG.seq;
+  BVG.key = bvgKey();
+  if (!v) { BVG.last = null; el('bvgBody').style.display = 'none'; el('bvgExport').disabled = true; bvgMsg(BVH.available ? 'No biometric data yet — process a biometric report that has a Gate column (G) and it will appear here.' : 'This browser does not support IndexedDB, so the stored history is unavailable.', ''); return; }
+  bvgMsg('Analysing ' + (v === 'cur' ? 'the current upload' : bvgMonthLabel(v)) + '…', '');
+  try {
+    await new Promise(r => setTimeout(r, 20));
+    const data = v === 'cur' ? bvgComputeCurrent() : await bvgComputeMonth(v);
+    if (my !== BVG.seq) return;   // a newer selection finished first
+    BVG.last = { v, data };
+    bvgMsg('', '');
+    bvgRender();
+    if (!data.rows.length) { bvgMsg(v === 'cur' ? 'The current report has no Gate column (the attendance-report layout does not include one), so there is nothing to analyse by gate.' : 'No gate information is stored for ' + bvgMonthLabel(v) + '. Re-upload that month\'s biometric report (with the Gate column) to enable the analysis.', 'warn'); el('bvgBody').style.display = 'none'; el('bvgExport').disabled = true; }
+  } catch (e) { console.error(e); if (my === BVG.seq) bvgMsg('Gate analysis failed: ' + e.message, 'error'); }
+}
+function bvgSync(st) {
+  BVG.months = bvgMonthList(st && st.batches);
+  BVG.trendData = null; el('bvgTrend').innerHTML = '';
+  bvgBuildOptions();
+  bvgRunIfChanged();
+}
+async function bvgExport() {
+  const P = bvgPrepared(); if (!P) return;
+  try {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Gate summary');
+    ws.addRow([`Gate discrepancy analysis — ${P.data.label}`]).font = { bold: true, size: 13 };
+    ws.addRow([`Overall: ${P.sum.dis.toLocaleString()} discrepancies in ${P.sum.tot.toLocaleString()} records (${bvgPct(P.sum.fleet)}). High ≥ ${P.T.crit}% or 3x overall · Elevated ≥ ${P.T.warn}% or 2x overall · under ${P.T.min} records = low volume.`]);
+    ws.addRow([]);
+    ws.addRow(['Rank', 'Gate', 'Total records', 'Discrepancies', 'Discrepancy %', 'Missing Exit', 'Missing Entry', 'Multiple / Needs Review', 'Rejected rows', 'Level', 'Above fleet (2x)']).font = { bold: true };
+    P.rows.forEach((r, i) => {
+      const row = ws.addRow([i + 1, r.gate, r.total, r.disc, +(r.pct / 100).toFixed(4), r.missExit, r.missEntry, r.review, r.rejected, BVG_LEVEL[r.level].label, r.outlier ? 'Yes' : '']);
+      row.getCell(5).numFmt = '0.00%';
+      row.getCell(5).fill = row.getCell(10).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BVG_LEVEL[r.level].argb } };
+    });
+    ws.columns.forEach((c, i) => { c.width = i === 1 ? 28 : i === 9 ? 20 : 16; });
+    ws.views = [{ state: 'frozen', ySplit: 4 }];
+    const M = bvgTrendMatrix();
+    if (M && M.list.length) {
+      const wt = wb.addWorksheet('Monthly trend');
+      wt.addRow(['Gate'].concat(M.months.map(bvgMonthLabel), ['Total discrepancies', 'Recurring'])).font = { bold: true };
+      M.list.forEach(g => {
+        const row = wt.addRow([g.gate].concat(g.cells.map(c => c ? +(c.pct / 100).toFixed(4) : ''), [g.disc, g.recurring ? 'Recurring' : '']));
+        g.cells.forEach((c, i) => { if (c) { const cell = row.getCell(i + 2); cell.numFmt = '0.00%'; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BVG_LEVEL[c.level].argb } }; } });
+      });
+      wt.columns.forEach((c, i) => { c.width = i === 0 ? 28 : 16; });
+      wt.views = [{ state: 'frozen', xSplit: 1, ySplit: 1 }];
+    }
+    const base = (P.data.ym || 'current_upload').replace(/[^\w\-]+/g, '_');
+    bvDownload(new Blob([await wb.xlsx.writeBuffer()], { type: XLSX_MIME }), `Gate_Discrepancy_${base}.xlsx`);
+  } catch (e) { console.error(e); bvgMsg('Export failed: ' + e.message, 'error'); }
+}
+
+// ---- Backfill gates from the original report files (no re-upload, no change to the stored punches) ----
+async function bvgReadGateFile(file) {
+  const name = file.name || '';
+  if (!/\.(xlsx|xls|csv)$/i.test(name)) return { skip: 'not an Excel / CSV file' };
+  const buf = await file.arrayBuffer();
+  if (!buf.byteLength) return { skip: 'the file is empty' };
+  let wb;
+  if (/\.csv$/i.test(name)) { const text = bvDecodeText(buf); wb = XLSX.read(text, { type: 'string', raw: true, FS: bvSniffDelimiter(text) }); }
+  else wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
+  const cands = []; let sawInOut = false;
+  for (const sn of wb.SheetNames) {
+    const ws = wb.Sheets[sn]; if (!ws || !ws['!ref']) continue;
+    const fr = bvFullRange(ws);
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, range: { s: fr.s, e: fr.e } });
+    const mp = bvDetectMapping(rows);
+    if (!mp) continue;
+    if (mp.mode === 'inout') { sawInOut = true; continue; }
+    if (mp.gate === null || mp.gate === undefined) continue;
+    cands.push({ sn, rows, mapping: mp });
+  }
+  if (!cands.length) return { skip: sawInOut ? 'attendance-report layout (no Gate column) — skipped' : 'no sheet with the biometric columns and a Gate column' };
+  const sig = x => JSON.stringify([x.mode, x.ts, x.id, x.dir, x.gate]);
+  const dc = c => c.rows.length - c.mapping.start;
+  const base = cands.reduce((b, c) => dc(c) > dc(b) ? c : b, cands[0]);
+  let rows = base.rows;
+  for (const c of cands) if (c !== base && sig(c.mapping) === sig(base.mapping)) rows = rows.concat(c.rows.slice(c.mapping.start));
+  return { rows, mapping: base.mapping };
+}
+async function bvgBackfill(fileList) {
+  const files = Array.from(fileList || []); if (!files.length) return;
+  const box = el('bvgFillMsg');
+  if (window.OTATS_ROLE && window.OTATS_ROLE.readOnly) { box.textContent = 'View-only access: this action is not available for your role.'; box.className = 'bvh-msg error'; return; }
+  let S; try { S = bvReadSettings(); } catch (e) { S = { ...BV_DEFAULTS }; }
+  el('bvgFill').disabled = true;
+  const lines = []; let okFiles = 0;
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      box.className = 'bvh-msg'; box.textContent = `Reading file ${i + 1} of ${files.length}: ${f.name} …` + (lines.length ? '\n' + lines.join('\n') : '');
+      await new Promise(r => setTimeout(r, 30));
+      try {
+        const r = await bvgReadGateFile(f);
+        if (r.skip) { lines.push(`• ${f.name}: ${r.skip}`); continue; }
+        const oi = S.dateOrder === 'auto' ? bvDetectDateOrder(r.rows, r.mapping.ts, r.mapping.start) : { order: S.dateOrder };
+        const res = bvProcess(r.rows, r.mapping, oi.order, S);
+        const withGate = res.punches.filter(p => p.g).length;
+        if (!withGate) { lines.push(`• ${f.name}: the Gate column is empty — skipped`); continue; }
+        let matched = 0;
+        try {
+          const stored = await bvhLoadRange(res.rep.minTs, res.rep.maxTs);
+          const keys = new Set(stored.map(p => bvhKey(p.id, p.ts, p.d)));
+          res.punches.forEach(p => { if (p.g && keys.has(bvhKey(normalizeEmployeeKey(p.id), p.ts, p.dir))) matched++; });
+        } catch (e) { matched = -1; }
+        await bvgSave(res, f.name, '');
+        okFiles++;
+        lines.push(`• ${f.name}: gate read for ${withGate.toLocaleString()} scans` + (matched >= 0 ? `, ${matched.toLocaleString()} of them match scans in the stored history` : ''));
+      } catch (e) { console.error(e); lines.push(`• ${f.name}: could not be read — ${e.message}`); }
+    }
+  } finally { el('bvgFill').disabled = false; }
+  box.className = 'bvh-msg' + (okFiles ? ' ok' : ' warn');
+  box.textContent = (okFiles ? `Done — gates added from ${okFiles} file${okFiles === 1 ? '' : 's'}. The stored punches were not changed.\n` : 'No gate data was added.\n') + lines.join('\n');
+  BVG.cache.clear(); BVG.trendData = null; el('bvgTrend').innerHTML = ''; BVG.key = '';
+  bvgRun();
+}
+
+function bvgInit() {
+  if (!el('bvgCard')) return;
+  el('bvgMonth').addEventListener('change', () => bvgRunIfChanged());
+  el('bvgRefresh').addEventListener('click', () => { BVG.cache.clear(); BVG.trendData = null; el('bvgTrend').innerHTML = ''; BVG.key = ''; bvgRun(); });
+  el('bvgSort').addEventListener('change', bvgRender);
+  ['bvgWarn', 'bvgCrit', 'bvgMin'].forEach(id => el(id).addEventListener('input', bvgRender));
+  el('bvgExport').addEventListener('click', bvgExport);
+  el('bvgTrendBtn').addEventListener('click', () => { bvgTrend().catch(e => { el('bvgTrend').innerHTML = '<div class="bvh-msg error">Trend failed: ' + esc(e.message) + '</div>'; }); });
+  el('bvgExport').disabled = true;
+  el('bvgFill').addEventListener('click', () => el('bvgFillInput').click());
+  el('bvgFillInput').addEventListener('change', ev => { const fl = Array.from(ev.target.files || []); ev.target.value = ''; bvgBackfill(fl); });
+}
+
 function bvhInit() {
   if (!el('bvhExport')) return;
   el('bvhList').addEventListener('click', () => { const d = el('bvhBatches'); d.style.display = d.style.display === 'none' ? '' : 'none'; });
@@ -3754,6 +4236,7 @@ function bvhInit() {
     bvhRefreshCard(); if (analysis) otUpdateBvBanner();
   });
   bvlInit();
+  bvgInit();
   bvhRefreshCard();
 }
 
@@ -7270,6 +7753,8 @@ function bvIsGranted(v) {
 }
 const bvIsBlank = v => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
 function bvCellText(v) { return v === null || v === undefined ? '' : (v instanceof Date ? '' : String(v).trim()); }
+// Gate / machine name (Column G): trimmed, inner whitespace collapsed; blank when the cell is empty or a placeholder dash.
+function bvNormGate(v) { const s = bvCellText(v).replace(/\s+/g, ' '); return /^[-–—_.]+$/.test(s) ? '' : s; }
 
 // -------------------------------------------------------------- column mapping
 const BV_ALIASES = {
@@ -7278,6 +7763,7 @@ const BV_ALIASES = {
   name: ['staff name', 'employee name', 'full name', 'user name', 'username', 'user', 'name', 'employee'],
   dir: ['direction', 'biometric status', 'status', 'entry/exit', 'entry exit', 'in/out', 'in out', 'event type', 'punch type', 'punch', 'attendance status', 'clock status', 'entry or exit'],
   res: ['result', 'access result', 'verification result', 'verify result'],
+  gate: ['gate', 'gate name', 'gate no', 'gate number', 'gate id', 'gate code', 'machine', 'machine name', 'machine no', 'machine id', 'device', 'device name', 'terminal', 'terminal name', 'reader', 'reader name', 'door', 'door name', 'access point'],
 };
 function bvNormHeader(v) { return String(v === null || v === undefined ? '' : v).trim().toLowerCase().replace(/[\s_]+/g, ' '); }
 // Aliases are tried in priority order (not by column position), and a column
@@ -7504,7 +7990,11 @@ function bvDetectMappingStd(rows) {
         name = [ts, id, dir].includes(3) ? null : 3;
         notes.push(name === null ? 'No staff-name column found — names will be blank.' : 'No staff-name header found — using column D for names.');
       }
-      return { ts, id, name, dir, res: bvFindCol(h, BV_ALIASES.res), start: r + 1, headerRow: r, mode: 'header', headers: row, notes };
+      const resCol = bvFindCol(h, BV_ALIASES.res);
+      // Gate (biometric machine): by header, else column G — the standard transactions layout
+      let gate = bvFindCol(h, BV_ALIASES.gate, [ts, id, dir, name, resCol]);
+      if (gate === null && ![ts, id, dir, name, resCol].includes(6)) { gate = 6; notes.push('No “Gate” header found — column G is used as the Gate (biometric machine).'); }
+      return { ts, id, name, dir, res: resCol, gate, start: r + 1, headerRow: r, mode: 'header', headers: row, notes };
     }
   }
   // positional fallback: B, C, D, I
@@ -7527,8 +8017,8 @@ function bvDetectMappingStd(rows) {
   if (n >= 1 && okTs / n >= 0.6 && okDir / n >= 0.6) {
     const hh = {};
     if (!looksLikeData) headerRow.forEach((v, c) => { const s = bvNormHeader(v); if (s) hh[c] = s; });
-    return { ...pos, res: bvFindCol(hh, BV_ALIASES.res), start, headerRow: looksLikeData ? null : first, mode: 'position', headers: looksLikeData ? [] : headerRow,
-      notes: ['Column headers were not recognised, so the standard layout was used (B = date/time, C = staff ID, D = name, I = Entry/Exit status).'] };
+    return { ...pos, res: bvFindCol(hh, BV_ALIASES.res), gate: 6, start, headerRow: looksLikeData ? null : first, mode: 'position', headers: looksLikeData ? [] : headerRow,
+      notes: ['Column headers were not recognised, so the standard layout was used (B = date/time, C = staff ID, D = name, G = gate, I = Entry/Exit status).'] };
   }
   return null;
 }
@@ -7674,6 +8164,7 @@ function bvBuildResult(st, p, S, rep, prevEndTs, nextStartTs) {
     firstEntryRow: firstEntry ? firstEntry.row : null, lastExitRow: lastExit ? lastExit.row : null,
     attDay, elapsedMs, spans, status, flagged: !BV_OK_STATUSES.has(status), details,
     nRecords: recs.length, nE: entries.length, nX: exits.length,
+    gates: recs.map(r => r.g || ''),
   };
 }
 
@@ -7691,6 +8182,7 @@ function bvProcess(rows, mapping, order, S) {
     const rawTs = row[mapping.ts], rawId = row[mapping.id], rawDir = row[mapping.dir];
     const rawName = mapping.name !== null && mapping.name !== undefined ? row[mapping.name] : null;
     const rawRes = mapping.res !== null && mapping.res !== undefined ? row[mapping.res] : null;
+    const gateText = mapping.gate !== null && mapping.gate !== undefined ? bvNormGate(row[mapping.gate]) : '';
     if (!row.__issue && bvIsBlank(rawTs) && bvIsBlank(rawId) && bvIsBlank(rawDir) && bvIsBlank(rawName)) continue; // fully blank row
     total++;
 
@@ -7721,7 +8213,7 @@ function bvProcess(rows, mapping, order, S) {
     if (issues.length) {
       recExc.push({
         row: (row.__src !== undefined ? row.__src : i) + 1, id, name: nameText, tsText, day: ts !== null ? bvDayKey(ts) : (row.__day !== undefined ? row.__day : null), dirText: bvCellText(rawDir), result: bvCellText(rawRes),
-        type: issues[0][0], detail: issues.map(x => x[1]).join('; '),
+        type: issues[0][0], detail: issues.map(x => x[1]).join('; '), gate: gateText,
       });
     }
     // keep denied attempts (with a usable id/time/direction) so a missing Exit/Entry can mention them
@@ -7734,7 +8226,7 @@ function bvProcess(rows, mapping, order, S) {
     usable++;
     if (!byStaff.has(idKey)) byStaff.set(idKey, { id, names: new Map(), recs: [], denied: [] });
     const st = byStaff.get(idKey);
-    st.recs.push({ ts, dir, row: (row.__src !== undefined ? row.__src : i) + 1, raw: tsText, adj: !!row.__adj });
+    st.recs.push({ ts, dir, row: (row.__src !== undefined ? row.__src : i) + 1, raw: tsText, adj: !!row.__adj, g: gateText });
     if (nameText) st.names.set(nameText, (st.names.get(nameText) || 0) + 1);
   }
 
@@ -7776,7 +8268,7 @@ function bvProcess(rows, mapping, order, S) {
   recExc.forEach(r => { recCounts[r.type] = (recCounts[r.type] || 0) + 1; });
   // every usable Entry/Exit punch (after all record-level checks) — what the history database keeps
   const punches = [];
-  for (const [, st] of byStaff) for (const r of st.recs) punches.push({ id: st.id, ts: r.ts, dir: r.dir });
+  for (const [, st] of byStaff) for (const r of st.recs) punches.push({ id: st.id, ts: r.ts, dir: r.dir, g: r.g || '' });
   return {
     results, recExc, counts, recCounts, rep, punches,
     stats: {
@@ -7917,7 +8409,7 @@ async function bvHandleFile(file) {
         `Loaded <strong>${esc(name)}</strong>${wb.SheetNames.length > 1 ? ` · sheet “${esc(base.sn)}”` : ''} · ${dataRows.toLocaleString()} data rows<br>` +
         (m.mode === 'inout'
           ? `Attendance-report layout · Columns used → Staff ID: ${col(m.id)} · Name: ${m.name !== null ? col(m.name) : '—'} · Sign-in date: ${col(m.inDate)} · Sign-in time: ${col(m.inTime)} · Sign-out date: ${col(m.outDate)} · Sign-out time: ${col(m.outTime)}`
-          : `Columns used → Date/time: ${col(m.ts)} · Staff ID: ${col(m.id)} · Name: ${m.name !== null ? col(m.name) : '—'} · Entry/Exit status: ${col(m.dir)}`) +
+          : `Columns used → Date/time: ${col(m.ts)} · Staff ID: ${col(m.id)} · Name: ${m.name !== null ? col(m.name) : '—'} · Entry/Exit status: ${col(m.dir)} · Gate: ${m.gate !== null && m.gate !== undefined ? col(m.gate) : '—'}`) +
         (m.res !== null && m.res !== undefined ? ` · Result: ${col(m.res)}` : '') +
         (m.notes.length ? `<br>⚠ ${m.notes.map(esc).join(' ')}` : '') +
         picker +
@@ -8028,6 +8520,7 @@ function bvRenderAll() {
 
   el('bvDlResultsBtn').disabled = !R.results.length;
   el('bvDlExceptionsBtn').disabled = !(R.stats.flaggedPeriods || R.recExc.length);
+  try { bvgBuildOptions(); bvgRunIfChanged(); } catch (e) { console.warn(e); }
   bvApplyFilters();
   bvRenderRecExc();
 }

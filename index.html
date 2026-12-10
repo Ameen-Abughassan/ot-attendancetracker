@@ -4391,6 +4391,10 @@ function bvlStaffDirectory() {
     }
   } catch (e) { /* roster not readable — fall through to history */ }
   try { otHistoryMap.forEach(rec => put(rec.sap, rec.name, rec.line, rec.position)); } catch (e) {}
+  // Maintenance staff are kept in their own saved batches (and a live Maintenance roster), outside Operations OT History.
+  // A maintenance record with no line is grouped under "Maintenance" so those staff can still be filtered as a group.
+  try { maintHistoryMap.forEach(rec => put(rec.sap, rec.name, rec.line || 'Maintenance', rec.position)); } catch (e) {}
+  try { if (otMasterReference && OT_DEPT === 'maint') otMasterReference.map.forEach(v => put(v.sap, v.name, v.line || 'Maintenance', v.position)); } catch (e) {}
   try { if (bvResult && bvResult.results) bvResult.results.forEach(pr => put(pr.id, pr.name, '')); } catch (e) {}
   return dir;
 }

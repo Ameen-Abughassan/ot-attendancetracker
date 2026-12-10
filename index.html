@@ -919,7 +919,8 @@ td.bvg-c-crit,td.bvg-c-warn,td.bvg-c-ok,td.bvg-c-low{font-weight:800;}
 .bvg-two{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
 #bvgShiftTable td small{font-weight:500;opacity:.8;}
 @media (max-width:900px){.bvg-two{grid-template-columns:1fr;}}
-body.role-hr #bvgFill{display:none !important;}
+/* Gate discrepancy analysis is for the main user only — hidden for the HR Advisor */
+body.role-hr #bvgCard{display:none !important;}
 .bvg-card details{margin-top:14px;}
 .bvg-card details>summary{cursor:pointer;font-weight:700;font-size:13px;color:#1d3f7a;}
 @media (max-width:720px){.bvg-row{grid-template-columns:24px 1fr 110px;}.bvg-track{grid-column:2 / 4;order:5;}}
@@ -4181,9 +4182,10 @@ function bvgBuildOptions() {
   sel.value = keep;
   sel.disabled = !opts.length;
 }
-function bvgRunIfChanged() { if (!el('bvgMonth')) return; const k = bvgKey(); if (k !== BVG.key) bvgRun(); }
+const bvgHidden = () => document.body.classList.contains('role-hr');
+function bvgRunIfChanged() { if (!el('bvgMonth') || bvgHidden()) return; const k = bvgKey(); if (k !== BVG.key) bvgRun(); }
 async function bvgRun() {
-  const sel = el('bvgMonth'); if (!sel) return;
+  const sel = el('bvgMonth'); if (!sel || bvgHidden()) return;
   const v = sel.value, my = ++BVG.seq;
   BVG.key = bvgKey();
   if (!v) { BVG.last = null; el('bvgBody').style.display = 'none'; el('bvgExport').disabled = true; bvgMsg(BVH.available ? 'No biometric data yet — process a biometric report that has a Gate column (G) and it will appear here.' : 'This browser does not support IndexedDB, so the stored history is unavailable.', ''); return; }

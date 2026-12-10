@@ -3769,20 +3769,21 @@ async function bvhStaffPunches(idKey) {
 // the roster currently loaded and from saved OT History (which stores line per record).
 function bvlStaffDirectory() {
   const dir = new Map();
-  const put = (sap, name, line) => {
+  const put = (sap, name, line, position) => {
     const k = normalizeEmployeeKey(sap); if (!k) return;
-    const e = dir.get(k) || { sap: String(sap), name: '', line: '' };
+    const e = dir.get(k) || { sap: String(sap), name: '', line: '', position: '' };
     if (name && !e.name) e.name = String(name).trim();
     if (line && !e.line) e.line = String(line).trim();
+    if (position && !e.position) e.position = String(position).trim();
     dir.set(k, e);
   };
   try {
     if (typeof workbook !== 'undefined' && workbook && typeof blocks !== 'undefined' && blocks.length) {
       const ws = workbook.Sheets[sheetName];
-      for (let r = dataStartRow; r <= dataEndRow; r++) { const nm = getVal(ws, r, 1); if (!nm) continue; put(getVal(ws, r, 0), nm, getVal(ws, r, 4)); }
+      for (let r = dataStartRow; r <= dataEndRow; r++) { const nm = getVal(ws, r, 1); if (!nm) continue; put(getVal(ws, r, 0), nm, getVal(ws, r, 4), getVal(ws, r, blocks[0].startCol + 4)); }
     }
   } catch (e) { /* roster not readable — fall through to history */ }
-  try { otHistoryMap.forEach(rec => put(rec.sap, rec.name, rec.line)); } catch (e) {}
+  try { otHistoryMap.forEach(rec => put(rec.sap, rec.name, rec.line, rec.position)); } catch (e) {}
   try { if (bvResult && bvResult.results) bvResult.results.forEach(pr => put(pr.id, pr.name, '')); } catch (e) {}
   return dir;
 }
@@ -3882,10 +3883,10 @@ async function bvlSearch() {
         return { sev: d.sev, text: d.text };
       });
       const di = dir ? dir.get(normalizeEmployeeKey(pr.id)) : null;
-      return { ...pr, notes, source: srcOf(pr), sname: pr.name || (di ? di.name : ''), line: di ? di.line : '' };
+      return { ...pr, notes, source: srcOf(pr), sname: pr.name || (di ? di.name : ''), line: di ? di.line : '', position: di ? di.position : '' };
     }).sort((a, b) => multi ? (String(a.id).localeCompare(String(b.id), undefined, { numeric: true }) || a.attDay - b.attDay || ((a.firstEntryTs ?? a.lastExitTs) - (b.firstEntryTs ?? b.lastExitTs)))
       : (b.attDay - a.attDay || ((b.firstEntryTs ?? b.lastExitTs) - (a.firstEntryTs ?? a.lastExitTs))));
-    let raw = punches.slice().sort((a, b) => b.ts - a.ts).map(p => ({ id: p.id, sname: dir && dir.get(p.id) ? dir.get(p.id).name : '', line: dir && dir.get(p.id) ? dir.get(p.id).line : '', ts: p.ts, d: p.d, batch: batchLabel(bmap.get(p.b)), at: bmap.has(p.b) ? new Date(bmap.get(p.b).at).toLocaleString() : '—' }));
+    let raw = punches.slice().sort((a, b) => b.ts - a.ts).map(p => ({ id: p.id, sname: dir && dir.get(p.id) ? dir.get(p.id).name : '', line: dir && dir.get(p.id) ? dir.get(p.id).line : '', position: dir && dir.get(p.id) ? dir.get(p.id).position : '', ts: p.ts, d: p.d, batch: batchLabel(bmap.get(p.b)), at: bmap.has(p.b) ? new Date(bmap.get(p.b).at).toLocaleString() : '—' }));
     if (filtered) {
       periods = periods.filter(p => inRange(p.attDay));
       const tsSet = new Set(); periods.forEach(p => { const pk = normalizeEmployeeKey(p.id); if (p.firstEntryTs !== null) tsSet.add(pk + '|' + p.firstEntryTs); if (p.lastExitTs !== null) tsSet.add(pk + '|' + p.lastExitTs); });
@@ -3916,8 +3917,8 @@ function bvlRender() {
     : `<strong>Staff ID ${esc(L.rawId)}</strong> <strong>${esc(L.rangeLabel)}</strong> · ${L.periods.length.toLocaleString()} attendance day${L.periods.length === 1 ? '' : 's'} ${L.periods.length ? '<br>' + chips : '<span class="bv-pill review">No attendance period starts in this range</span>'} · ${L.raw.length.toLocaleString()} punch${L.raw.length === 1 ? '' : 'es'} shown`;
   el('bvlTabAtt').classList.toggle('on', bvlView === 'att'); el('bvlTabRaw').classList.toggle('on', bvlView === 'raw');
   if (bvlView === 'att') {
-    el('bvlHead').innerHTML = (L.multi ? '<tr><th>Staff ID</th><th>Name</th><th>Line</th>' : '<tr>') + '<th>Attendance date</th><th>Clock-in</th><th>Clock-out</th><th>Duration</th><th>Status</th><th>Notes</th><th>Source upload</th></tr>';
-    el('bvlBody').innerHTML = L.periods.slice(0, L.multi ? BVL_CAP : undefined).map(p => `<tr>${L.multi ? `<td class="num">${esc(p.id)}</td><td>${esc(p.sname || '—')}</td><td>${esc(p.line || '—')}</td>` : ''}
+    el('bvlHead').innerHTML = (L.multi ? '<tr><th>Staff ID</th><th>Name</th><th>Position</th><th>Line</th>' : '<tr>') + '<th>Attendance date</th><th>Clock-in</th><th>Clock-out</th><th>Duration</th><th>Status</th><th>Notes</th><th>Source upload</th></tr>';
+    el('bvlBody').innerHTML = L.periods.slice(0, L.multi ? BVL_CAP : undefined).map(p => `<tr>${L.multi ? `<td class="num">${esc(p.id)}</td><td>${esc(p.sname || '—')}</td><td>${esc(p.position || '—')}</td><td>${esc(p.line || '—')}</td>` : ''}
       <td class="num">${esc(bvFmtDate(p.attDay))} <span class="bvl-dim">${bvlWeekday(p.attDay)}</span></td>
       <td class="num">${p.firstEntryTs !== null ? esc(bvFmtDT(p.firstEntryTs)) : '—'}</td>
       <td class="num">${p.lastExitTs !== null ? esc(bvFmtDT(p.lastExitTs)) : '—'}</td>
@@ -3927,8 +3928,8 @@ function bvlRender() {
       <td class="bvl-dim">${esc(p.source)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty-note">No attendance periods.</td></tr>';
     el('bvlNote').textContent = 'Clock-in / clock-out are the first Entry and last Exit of each attendance period, exactly as stored. Statuses apply your current Biometric Validation rules to the stored punches; the punches themselves are never changed. Staff names are not kept in the history.';
   } else {
-    el('bvlHead').innerHTML = (L.multi ? '<tr><th>Staff ID</th><th>Name</th><th>Line</th>' : '<tr>') + '<th>Date</th><th>Time</th><th>Direction</th><th>Source upload</th><th>Uploaded on</th></tr>';
-    el('bvlBody').innerHTML = L.raw.slice(0, L.multi ? BVL_CAP : undefined).map(p => `<tr>${L.multi ? `<td class="num">${esc(p.id)}</td><td>${esc(p.sname || '—')}</td><td>${esc(p.line || '—')}</td>` : ''}
+    el('bvlHead').innerHTML = (L.multi ? '<tr><th>Staff ID</th><th>Name</th><th>Position</th><th>Line</th>' : '<tr>') + '<th>Date</th><th>Time</th><th>Direction</th><th>Source upload</th><th>Uploaded on</th></tr>';
+    el('bvlBody').innerHTML = L.raw.slice(0, L.multi ? BVL_CAP : undefined).map(p => `<tr>${L.multi ? `<td class="num">${esc(p.id)}</td><td>${esc(p.sname || '—')}</td><td>${esc(p.position || '—')}</td><td>${esc(p.line || '—')}</td>` : ''}
       <td class="num">${esc(bvFmtDate(p.ts))} <span class="bvl-dim">${bvlWeekday(p.ts)}</span></td>
       <td class="num">${esc(bvFmtTime(p.ts))}</td>
       <td>${p.d === 'E' ? 'Sign-in (Entry)' : 'Sign-out (Exit)'}</td>
@@ -3945,17 +3946,19 @@ async function bvlExport() {
   const L = bvlLast; if (!L) return;
   try {
     const wb = new ExcelJS.Workbook();
-    const lead = L.multi ? ['Staff ID', 'Name', 'Line'] : [];
+    // single-staff search: the sheet has no staff columns, so lead with Staff ID + Position (looked up from the roster / OT history)
+    let sPos = ''; if (!L.multi) { try { const d = bvlStaffDirectory().get(normalizeEmployeeKey(L.rawId)); sPos = d && d.position ? d.position : ''; } catch (e) { /* no roster / history */ } }
+    const lead = L.multi ? ['Staff ID', 'Name', 'Position', 'Line'] : ['Staff ID', 'Position'];
     const ws = wb.addWorksheet('Attendance');
     ws.addRow(lead.concat(['Attendance date', 'Clock-in', 'Clock-out', 'Duration', 'Status', 'Notes', 'Source upload'])).font = { bold: true };
-    L.periods.forEach(p => ws.addRow((L.multi ? [p.id, p.sname || '', p.line || ''] : []).concat([
+    L.periods.forEach(p => ws.addRow((L.multi ? [p.id, p.sname || '', p.position || '', p.line || ''] : [L.rawId, sPos]).concat([
       bvFmtDate(p.attDay), p.firstEntryTs !== null ? bvFmtDT(p.firstEntryTs) : '', p.lastExitTs !== null ? bvFmtDT(p.lastExitTs) : '',
       p.elapsedMs !== null ? bvFmtDur(p.elapsedMs) : '', p.status, p.notes.map(n => n.text).join(' | '), p.source])));
     ws.columns.forEach((c, i) => { c.width = i === lead.length + 5 ? 70 : 18; });
     ws.views = [{ state: 'frozen', ySplit: 1 }];
     const wr = wb.addWorksheet('Raw punches');
     wr.addRow(lead.concat(['Date', 'Time', 'Direction', 'Source upload', 'Uploaded on'])).font = { bold: true };
-    L.raw.forEach(p => wr.addRow((L.multi ? [p.id, p.sname || '', p.line || ''] : []).concat([bvFmtDate(p.ts), bvFmtTime(p.ts), p.d === 'E' ? 'Sign-in (Entry)' : 'Sign-out (Exit)', p.batch, p.at])));
+    L.raw.forEach(p => wr.addRow((L.multi ? [p.id, p.sname || '', p.position || '', p.line || ''] : [L.rawId, sPos]).concat([bvFmtDate(p.ts), bvFmtTime(p.ts), p.d === 'E' ? 'Sign-in (Entry)' : 'Sign-out (Exit)', p.batch, p.at])));
     wr.columns.forEach(c => { c.width = 20; });
     wr.views = [{ state: 'frozen', ySplit: 1 }];
     const base = String(L.multi ? L.scopeLabel : L.rawId).replace(/[^\w\-]+/g, '_');

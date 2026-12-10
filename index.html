@@ -797,7 +797,7 @@ body.auth-locked #authScreen{display:flex;}
   .auth-hero p{font-size:14px;}
 }
 
-/* ---- HR Advisor role: only Under Time is reachable (Night Shift, Maintenance OT and Biometric Validation removed) ---- */
+/* ---- HR Advisor role: Biometric Validation, Under Time, Deduction and TOIL only (Overview, Night Shift, Maintenance OT, OT Validator, Fatigue, Payslips and Claims hidden) ---- */
 body.role-hr #tabMaintenance,body.role-hr #tabNight,body.role-hr #nightPanel,
 body.role-hr .quick-tile[data-goto="tabNight"]{display:none !important;}
 /* HR Advisor is view-only on Biometric Validation and TOIL: hide everything that uploads, saves, restores or deletes */
@@ -806,8 +806,8 @@ body.role-hr #bvhCard .bvh-head>.bvh-auto,body.role-hr #bvhBatches [data-del],
 body.role-hr #toilAdd,body.role-hr #toilSubImp,body.role-hr #toilPanel .toil-subtabs [data-sub="imp"],
 body.role-hr #toilPanel [data-add],body.role-hr #toilPanel [data-title],body.role-hr #toilPanel [data-void],
 body.role-hr #toilPanel [data-pdel],body.role-hr #toilPanel [data-pdelimp],body.role-hr #toilPanel [data-pdelimpall]{display:none !important;}
-body.role-hr #tabCommand,body.role-hr #tabValidator,body.role-hr #tabPayslip,body.role-hr #tabDeduction,body.role-hr #tabClaim,body.role-hr #tabFatigue,
-body.role-hr #ccPanel,body.role-hr #validatorPanel,body.role-hr #payslipPanel,body.role-hr #dedPanel,body.role-hr #claimPanel,body.role-hr #fatiguePanel,
+body.role-hr #tabCommand,body.role-hr #tabValidator,body.role-hr #tabPayslip,body.role-hr #tabClaim,body.role-hr #tabFatigue,
+body.role-hr #ccPanel,body.role-hr #validatorPanel,body.role-hr #payslipPanel,body.role-hr #claimPanel,body.role-hr #fatiguePanel,
 body.role-hr .quick-tile[data-goto="tabValidator"],body.role-hr .quick-tile[data-goto="tabClaim"],body.role-hr .quick-tile[data-goto="tabPayslip"]{display:none !important;}
 #nsCard .ns-dd{position:relative;min-width:220px;}
 #nsCard .ns-dd>summary{list-style:none;cursor:pointer;height:40px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;border:1.5px solid #cdd8e8;border-radius:10px;background:#fff;font-size:13.5px;color:#10264d;white-space:nowrap;overflow:hidden;}
@@ -2732,6 +2732,12 @@ header{padding-left:28px !important;padding-right:28px !important;}
 <script>
 const FIXED_STANDARD_MIN = 8*60+30;   // 8:30 — default fallback for any position not in the table below
 const THRESHOLD_MIN = 8*60+50;        // 8:50
+// Breastfeeding staff (IDs entered in the Under Time tab) have a normal duty 1:00 shorter (e.g. 7:30), so for overtime
+// their normal hours and the "extended dispatch" threshold are both 1:00 lower: anything dispatched beyond their 7:30 is an extension.
+function otIsBreastfeedingStaff(id) {
+  try { return id !== undefined && id !== null && id !== '' && utbBfSet().has(String(normalizeEmployeeKey(id))); } catch (e) { return false; }
+}
+function otBfReductionMin(id) { return otIsBreastfeedingStaff(id) ? 60 : 0; }
 
 // Fixed working hours per position (from the roster's official shift-hours table).
 // Positions are matched case-insensitively; either the abbreviation ("TA") or the
@@ -4088,6 +4094,7 @@ function runAnalysis() {
     const religion = getVal(ws, r, 2);
     if (!name) continue;
     corrections[r] = {};
+    const bfRed = otBfReductionMin(sap);   // 60 for breastfeeding staff, else 0 (their normal duty is 1:00 shorter)
 
     const evalBlock = (block, bi, actualOverride) => {
       const c = block.startCol;
@@ -4249,7 +4256,7 @@ function runAnalysis() {
         // treated as extension duty (paid as "Extended Duty") ONLY when the dispatched duty is longer than the
         // position's normal (fixed) working hours. Like Rule 1, the extension is what is worked beyond the
         // fixed hours — capped at the dispatched duration. A duty not longer than the fixed hours is no extension.
-        const wrFixedMin = getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4));
+        const wrFixedMin = Math.max(0, getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4)) - bfRed);
         const wrExtensionDuty = !hasRD && planned === 'WR' && dispatchedDurMin !== null && dispatchedDurMin > wrFixedMin;
         if (!hasRD && !wrExtensionDuty) {
           reasonSkip = 'No RD/RDOT/OT code in Dispatched';
@@ -4298,7 +4305,7 @@ function runAnalysis() {
         correctedMin = calc;
         ruleApplied = 'Ramadan (IS) — no dispatch extension';
         if (otMin === null || Math.abs(calc - otMin) > 1) changed = true;
-      } else if (dispatchedDurMin !== null && dispatchedDurMin > THRESHOLD_MIN) {
+      } else if (dispatchedDurMin !== null && dispatchedDurMin > THRESHOLD_MIN - bfRed) {
         // Rule 1: extended dispatch — unchanged, no RD/RDOT requirement here.
         // Ramadan/IS rows never reach this branch (handled above), so this
         // is always the standard position-based fixed hours and 8:50 threshold.
@@ -4306,7 +4313,7 @@ function runAnalysis() {
           reasonSkip = implausibleWorking ? 'Working Hrs > 14:00 — treated as invalid biometric' : 'Working Hrs unavailable (N/A)';
         } else {
           const cappedWorking = Math.min(workingMin, dispatchedDurMin);
-          let calc = Math.max(0, cappedWorking - getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4)));
+          let calc = Math.max(0, cappedWorking - Math.max(0, getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4)) - bfRed));
           if (calc < MIN_OT_MIN) calc = 0;
           correctedMin = calc;
           ruleApplied = 'Extended dispatch';
@@ -4351,7 +4358,7 @@ function runAnalysis() {
         // visible trace of why. Now anything reasonSkip was set for shows
         // up here, tagged with which rule it would have applied under.
         const ruleContext = eidActive ? holidayLabel
-          : isWrOverrideCase ? ((planned === 'WR' && !hasRD && dispatchedDurMin !== null && dispatchedDurMin > getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4))) ? 'Extended dispatch' : 'WR override')
+          : isWrOverrideCase ? ((planned === 'WR' && !hasRD && dispatchedDurMin !== null && dispatchedDurMin > Math.max(0, getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4)) - bfRed)) ? 'Extended dispatch' : 'WR override')
           : ramadanExtended ? 'Ramadan (IS)'
           : 'Extended dispatch';
         skipRec = { sap, name, position, date: block.dateVal, reason: reasonSkip, rule: ruleContext };
@@ -5611,8 +5618,11 @@ function ccAnalysis(){
   const sel=el('anBatch'),bs=[...otHistoryBatches].sort((x,y)=>(y.savedAt||0)-(x.savedAt||0));
   if(sel.options.length!==bs.length+1){const cur=sel.value;sel.innerHTML='<option value="">All saved batches</option>'+bs.map(b=>`<option value="${esc(b.batchId)}">${esc(b.label||'')}${b.period?' ('+esc(b.period)+')':''}</option>`).join('');sel.value=bs.some(b=>b.batchId===cur)?cur:''}
   el('nvBatches').innerHTML=bs.length?bs.map(b=>`<div class="nv-b" tabindex="0" role="button" onclick="switchTab('payslip')" onkeydown="if(event.key==='Enter')switchTab('payslip')"><div class="nv-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M9 16l2 2 4-4"/></svg></div><p>${esc(b.period||b.label||'')}<small>${Number(b.employeeCount||0).toLocaleString()} employees, ${Number(b.recordCount||0).toLocaleString()} records${b.savedAt?' · saved '+new Date(b.savedAt).toLocaleDateString():''}</small></p><em>Open</em></div>`).join(''):'<p class="ov-sm" style="margin-top:8px">No saved batches yet. Choose Save to OT History in Overtime.</p>';
-  const v=sel.value,recs=[...otHistoryMap.values()].filter(r=>!v||r.batchId===v);
-  try{const cb=bs.find(x=>x.batchId===v);el('anScope').textContent=(v&&cb?'Batch: '+(cb.period||cb.label||''):'All '+bs.length+' saved batches combined')+'. Operations only - Maintenance OT is kept in its own tab. Total corrected OT per employee, in hours:minutes.'}catch(e){}
+  // A chosen batch uses that batch's OWN records. otHistoryMap keeps only one record per staff + date (the latest-saved batch wins),
+  // so a batch that overlaps a later one (e.g. a month saved again) would otherwise come out empty and hide the whole analysis.
+  let v=sel.value,recs=v?otHistoryRecsAll.filter(r=>r.batchId===v):[...otHistoryMap.values()],scopeNote='';
+  if(v&&!recs.length){sel.value='';v='';recs=[...otHistoryMap.values()];scopeNote=' The selected batch has no saved records, so all batches are shown.'}
+  try{const cb=bs.find(x=>x.batchId===v);el('anScope').textContent=(v&&cb?'Batch: '+(cb.period||cb.label||''):'All '+bs.length+' saved batches combined')+'. Operations only - Maintenance OT is kept in its own tab. Total corrected OT per employee, in hours:minutes.'+scopeNote}catch(e){}
   let live=null;try{if(OT_DEPT!=='maint'&&analysis&&analysis.mismatches.length)live=analysis.mismatches}catch(e){}
   const noBio=recs.filter(r=>r.noBiometric).length,al=el('nvAlert');
   if(live){const up=live.filter(m=>m.recordedOtMin>m.calcOtMin).length;T('nvAlertT',live.length.toLocaleString()+' discrepancies need review');T('nvAlertS',up+' recorded above calculated, '+(live.length-up)+' below');el('nvAlertGo').onclick=()=>switchTab('validator');al.hidden=false}
@@ -6355,6 +6365,7 @@ async function idbClearAllHistory() {
 // In-memory cache of the saved history, rebuilt after every save/delete so
 // Claim Validation always reads from a plain synchronous Map.
 let otHistoryBatches = [];
+let otHistoryRecsAll = [];   // every saved Operations record, including ones a later batch overrides for the same staff + date (used by the Overview batch scope)
 let otHistoryMap = new Map();
 let otHistoryEmployeeKeys = new Set();
 let otHistoryEmployeeNames = new Map();
@@ -6381,7 +6392,8 @@ function otHistorySaFix(r) {
     let ms = rosterDateToMs(r.dateVal);
     if (ms === null && typeof r.empDateKey === 'string') { const t = Number(r.empDateKey.split('||')[1]); if (isFinite(t)) ms = t; }
     if (ms === null) return;
-    const fixed = getFixedMinutesForPosition(r.position, ms, r.line);
+    let bfId = r.sap; if ((bfId === undefined || bfId === null || bfId === '') && typeof r.empDateKey === 'string') bfId = r.empDateKey.split('||')[0];
+    const fixed = Math.max(0, getFixedMinutesForPosition(r.position, ms, r.line) - otBfReductionMin(bfId));
     let d = parseDispatchedDuration(r.dispatched);
     if ((d === null || d === undefined || !isFinite(d)) && typeof r.dispatched === 'string') {
       // saved history may hold the duty as "CODE · 05:00 - 15:30" or "CODE 05:00 - 15:30" (line break replaced)
@@ -6419,6 +6431,7 @@ async function _refreshOtHistoryCacheInner() {
   const savedAtByBatch = new Map(otHistoryBatches.map(b => [b.batchId, b.savedAt || 0]));
   records.sort((a,b) => (savedAtByBatch.get(a.batchId)||0) - (savedAtByBatch.get(b.batchId)||0));
   otHistoryMap = new Map();
+  otHistoryRecsAll = records;
   otHistoryEmployeeKeys = new Set();
   otHistoryEmployeeNames = new Map();
   records.forEach(r => {
@@ -8100,10 +8113,29 @@ function bvCsv(headers, rows) {
 const bvDetailsText = r => r.details.map(d => d.text).join(' | ');
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-const BV_RESULT_HEADERS = ['Staff ID', 'Staff Name', 'First Entry (actual)', 'First Entry - original text', 'Last Exit (actual)', 'Last Exit - original text',
+// Position is not in the biometric report itself: it is looked up by Staff ID from the saved OT history / roster (latest roster date wins).
+let bvPosFn = null;
+function bvPositionLookup() {
+  const best = new Map();
+  try {
+    frRosterMap().forEach((v, key) => {
+      const sep = key.lastIndexOf('||'); const d = Number(key.slice(sep + 2));
+      if (sep < 0 || !v || !v.position) return;
+      const id = key.slice(0, sep), prev = best.get(id);
+      if (!prev || (isFinite(d) && d >= prev.d)) best.set(id, { d: isFinite(d) ? d : 0, p: String(v.position) });
+    });
+  } catch (e) { /* no roster / OT history loaded */ }
+  return id => {
+    const a = best.get(String(id)); if (a) return a.p;
+    let k = ''; try { k = String(normalizeEmployeeKey(id)); } catch (e) { /* ignore */ }
+    const b = k && best.get(k); return b ? b.p : '';
+  };
+}
+function bvPos(id) { if (!bvPosFn) bvPosFn = bvPositionLookup(); return bvPosFn(id); }
+const BV_RESULT_HEADERS = ['Staff ID', 'Staff Name', 'Position', 'First Entry (actual)', 'First Entry - original text', 'Last Exit (actual)', 'Last Exit - original text',
   'Attendance Date (calculated)', 'Total Elapsed (calculated)', 'Validation Status (calculated)', 'Exception Details (calculated)',
   'Entry Records', 'Exit Records', 'Spans Two Calendar Days', 'First Entry Source Row', 'Last Exit Source Row'];
-const bvResultCsvRow = r => [r.id, r.name, bvIso(r.firstEntryTs), r.firstEntryRaw, bvIso(r.lastExitTs), r.lastExitRaw,
+const bvResultCsvRow = r => [r.id, r.name, bvPos(r.id), bvIso(r.firstEntryTs), r.firstEntryRaw, bvIso(r.lastExitTs), r.lastExitRaw,
   bvFmtDate(r.attDay), r.elapsedMs !== null ? bvFmtDur(r.elapsedMs) : '', r.status, bvDetailsText(r), r.nE, r.nX, r.spans ? 'Yes' : 'No', r.firstEntryRow ?? '', r.lastExitRow ?? ''];
 
 const BV_FILL = { ok: 'FFE7F7EC', night: 'FFE0E7FF', miss: 'FFFEE2E2', multi: 'FFEDE9FE', review: 'FFFFF3DC' };
@@ -8121,28 +8153,29 @@ function bvStyleHeader(ws, calcFrom, calcTo) {
 function bvAddResultsSheet(wb, name, rows) {
   const ws = wb.addWorksheet(name);
   const cols = [
-    { width: 14 }, { width: 30 }, { width: 20, style: { numFmt: 'dd-mm-yyyy hh:mm:ss' } }, { width: 26 },
+    { width: 14 }, { width: 30 }, { width: 26 }, { width: 20, style: { numFmt: 'dd-mm-yyyy hh:mm:ss' } }, { width: 26 },
     { width: 20, style: { numFmt: 'dd-mm-yyyy hh:mm:ss' } }, { width: 26 }, { width: 16, style: { numFmt: 'dd-mm-yyyy' } },
     { width: 14, style: { numFmt: '[h]:mm' } }, { width: 20 }, { width: 90 }, { width: 9 }, { width: 9 }, { width: 12 }, { width: 11 }, { width: 11 },
   ];
   ws.columns = cols.map((c, i) => ({ header: BV_RESULT_HEADERS[i], key: 'c' + i, ...c }));
   rows.forEach(r => {
     const row = ws.addRow([
-      r.id, r.name,
+      r.id, r.name, bvPos(r.id),
       r.firstEntryTs !== null ? new Date(r.firstEntryTs) : null, r.firstEntryRaw,
       r.lastExitTs !== null ? new Date(r.lastExitTs) : null, r.lastExitRaw,
       new Date(r.attDay), r.elapsedMs !== null ? r.elapsedMs / BV_DAY : null, r.status, bvDetailsText(r),
       r.nE, r.nX, r.spans ? 'Yes' : 'No', r.firstEntryRow, r.lastExitRow,
     ]);
-    row.getCell(9).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BV_FILL[bvStatusClass(r.status)] } };
+    row.getCell(10).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BV_FILL[bvStatusClass(r.status)] } };
   });
-  bvStyleHeader(ws, 7, 10); // columns 7-10 are the calculated ones
+  bvStyleHeader(ws, 8, 11); // columns 8-11 are the calculated ones
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, rows.length + 1), column: BV_RESULT_HEADERS.length } };
   return ws;
 }
 
 async function bvExportResults() {
   if (!bvResult) return;
+  bvPosFn = null;   // refresh the Staff ID -> Position lookup for this export
   const fmt = el('bvFormat').value;
   const rows = bvFiltered;
   if (!rows.length) { bvSetStatus('Nothing to export — no periods match the current filters.', 'error'); return; }
@@ -8165,17 +8198,18 @@ async function bvExportResults() {
 
 async function bvExportExceptions() {
   if (!bvResult) return;
+  bvPosFn = null;
   const R = bvResult, fmt = el('bvFormat').value;
   const flagged = R.results.filter(r => r.flagged);
   bvSetStatus(`Building ${fmt === 'csv' ? 'CSV' : 'Excel'} exceptions report…`);
   await new Promise(r => setTimeout(r, 30));
   try {
     if (fmt === 'csv') {
-      const headers = ['Level', 'Staff ID', 'Staff Name', 'Attendance Date', 'First Entry', 'Last Exit', 'Total Elapsed', 'Status / Issue Type', 'Details', 'Source Row(s)', 'Original Timestamp', 'Original Status', 'Result'];
+      const headers = ['Level', 'Staff ID', 'Staff Name', 'Position', 'Attendance Date', 'First Entry', 'Last Exit', 'Total Elapsed', 'Status / Issue Type', 'Details', 'Source Row(s)', 'Original Timestamp', 'Original Status', 'Result'];
       const rows = [
-        ...flagged.map(r => ['Attendance period', r.id, r.name, bvFmtDate(r.attDay), bvIso(r.firstEntryTs), bvIso(r.lastExitTs), r.elapsedMs !== null ? bvFmtDur(r.elapsedMs) : '', r.status, bvDetailsText(r),
+        ...flagged.map(r => ['Attendance period', r.id, r.name, bvPos(r.id), bvFmtDate(r.attDay), bvIso(r.firstEntryTs), bvIso(r.lastExitTs), r.elapsedMs !== null ? bvFmtDur(r.elapsedMs) : '', r.status, bvDetailsText(r),
           [r.firstEntryRow, r.lastExitRow].filter(x => x !== null && x !== undefined).join(' / '), '', '', '']),
-        ...R.recExc.map(r => ['Record', r.id, r.name, '', '', '', '', r.type, r.detail, r.row, r.tsText, r.dirText, r.result]),
+        ...R.recExc.map(r => ['Record', r.id, r.name, bvPos(r.id), '', '', '', '', r.type, r.detail, r.row, r.tsText, r.dirText, r.result]),
       ];
       bvDownload(new Blob([bvCsv(headers, rows)], { type: 'text/csv;charset=utf-8' }), `Biometric_Exceptions_${bvBaseName()}.csv`);
     } else {
@@ -8206,9 +8240,9 @@ async function bvExportExceptions() {
       sm.getColumn(1).font = { bold: true };
       bvAddResultsSheet(wb, 'Attendance Exceptions', flagged);
       const rs = wb.addWorksheet('Record Exceptions');
-      const rh = ['Source Row', 'Staff ID', 'Staff Name', 'Original Timestamp', 'Original Status', 'Result', 'Issue Type', 'Detail'];
-      rs.columns = rh.map((h, i) => ({ header: h, key: 'k' + i, width: [11, 14, 28, 26, 14, 28, 24, 80][i] }));
-      R.recExc.forEach(r => rs.addRow([r.row, r.id, r.name, r.tsText, r.dirText, r.result, r.type, r.detail]));
+      const rh = ['Source Row', 'Staff ID', 'Staff Name', 'Position', 'Original Timestamp', 'Original Status', 'Result', 'Issue Type', 'Detail'];
+      rs.columns = rh.map((h, i) => ({ header: h, key: 'k' + i, width: [11, 14, 28, 26, 26, 14, 28, 24, 80][i] }));
+      R.recExc.forEach(r => rs.addRow([r.row, r.id, r.name, bvPos(r.id), r.tsText, r.dirText, r.result, r.type, r.detail]));
       bvStyleHeader(rs, 99, 99);
       rs.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, R.recExc.length + 1), column: rh.length } };
       bvDownload(new Blob([await wb.xlsx.writeBuffer()], { type: XLSX_MIME }), `Biometric_Exceptions_${bvBaseName()}.xlsx`);
@@ -11915,7 +11949,7 @@ window.SB = SB;   // a top-level const is not a window property; the sign-in lay
 
   // ---- roles -------------------------------------------------------------------------------
   // '' = full access (Administrator and every existing role, unchanged). 'hr_advisor' = restricted.
-  const ROLE_HR = 'hr_advisor', HR_TABS = ['biometric', 'toil', 'undertime'];
+  const ROLE_HR = 'hr_advisor', HR_TABS = ['biometric', 'toil', 'undertime', 'deduction'];
   const ALL_TABS = ['command', 'validator', 'maintenance', 'biometric', 'undertime', 'night', 'fatigue', 'payslip', 'deduction', 'claim', 'toil'];
   const TAB_BTN = { command: 'tabCommand', validator: 'tabValidator', maintenance: 'tabMaintenance', biometric: 'tabBiometric', undertime: 'tabUndertime', night: 'tabNight', fatigue: 'tabFatigue', payslip: 'tabPayslip', deduction: 'tabDeduction', claim: 'tabClaim', toil: 'tabToil' };
   const TAB_PANEL = { command: 'ccPanel', validator: 'validatorPanel', maintenance: 'validatorPanel', biometric: 'bvPanel', undertime: 'undertimePanel', night: 'nightPanel', fatigue: 'fatiguePanel', payslip: 'payslipPanel', deduction: 'dedPanel', claim: 'claimPanel', toil: 'toilPanel' };

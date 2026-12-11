@@ -2701,9 +2701,10 @@ header{padding-left:28px !important;padding-right:28px !important;}
       <div class="bvl-form">
         <div class="bvl-field"><label for="bvgMonth">Month</label><select id="bvgMonth" style="min-width:230px"><option value="">No data yet</option></select></div>
         <div class="bvl-field"><label for="bvgSort">Rank by</label><select id="bvgSort"><option value="count">Number of discrepancies</option><option value="pct">Discrepancy %</option><option value="short">Very short in/out</option></select></div>
-        <div class="bvl-field"><label for="bvgWarn">Elevated from (%)</label><input id="bvgWarn" type="number" min="0" step="0.5" value="5" style="width:110px"></div>
-        <div class="bvl-field"><label for="bvgCrit">High from (%)</label><input id="bvgCrit" type="number" min="0" step="0.5" value="10" style="width:110px"></div>
-        <div class="bvl-field"><label for="bvgMin">Min. records to judge</label><input id="bvgMin" type="number" min="0" step="5" value="20" style="width:120px"></div>
+        <div class="bvl-field"><label for="bvgWarn">Elevated from (%)</label><input id="bvgWarn" type="number" min="0" step="0.5" value="13" style="width:110px"></div>
+        <div class="bvl-field"><label for="bvgCrit">High from (%)</label><input id="bvgCrit" type="number" min="0" step="0.5" value="18" style="width:110px"></div>
+        <div class="bvl-field"><label for="bvgMin">Min. records to judge</label><input id="bvgMin" type="number" min="0" step="5" value="100" style="width:120px"></div>
+        <div class="bvl-field"><label for="bvgAuto" style="display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:12.5px;margin-top:22px" title="Elevated = 1.5 x and High = 2 x the overall discrepancy rate of the selected month"><input id="bvgAuto" type="checkbox" checked> Auto limits (1.5× / 2× overall rate)</label></div>
         <div class="bvl-field"><label for="bvgShort">Very short in/out up to (min)</label><input id="bvgShort" type="number" min="0" max="60" step="1" value="5" style="width:130px"></div>
         <div class="bvl-field"><label for="bvgDup" style="display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:12.5px;margin-top:22px"><input id="bvgDup" type="checkbox"> Count duplicate scans</label></div>
         <div class="bvl-field bvl-btns"><button class="bvh-btn primary" id="bvgRefresh" type="button">Refresh</button><button class="bvh-btn" id="bvgExport" type="button" disabled>Export to Excel</button><button class="bvh-btn" id="bvgFill" type="button" title="Select the original biometric Excel files; the Gate (column G) is read from them and attached to the matching stored scans. Nothing else is changed.">Backfill gates from original files</button><input type="file" id="bvgFillInput" accept=".xlsx,.xls,.csv" multiple style="display:none"></div>
@@ -4041,13 +4042,15 @@ function bvgComputeCurrent(dutyMap, shortMin) {
 // ---- thresholds / colours ----
 function bvgSettings() {
   const n = (id, d) => { const v = parseFloat(el(id).value); return Number.isFinite(v) && v >= 0 ? v : d; };
-  return { warn: n('bvgWarn', 5), crit: n('bvgCrit', 10), min: n('bvgMin', 20), short: Math.min(60, n('bvgShort', 5)), dup: el('bvgDup').checked };
+  return { warn: n('bvgWarn', 5), crit: n('bvgCrit', 10), min: n('bvgMin', 100), short: Math.min(60, n('bvgShort', 5)), dup: el('bvgDup').checked, auto: el('bvgAuto').checked };
 }
 // Absolute limits (warning / high %) plus a relative test: a gate at 2x the fleet's overall rate is "elevated",
 // 3x is "high" — so one machine standing out from the others is caught even when every rate is low.
 function bvgLevels(rows, T) {
   const tot = rows.reduce((a, r) => a + r.total, 0), dis = rows.reduce((a, r) => a + r.disc, 0);
   const fleet = tot ? dis / tot * 100 : 0;
+  // Auto limits: this month's own overall rate sets the bar — Elevated at 1.5x, High at 2x — so months with different totals stay comparable
+  if (T.auto && fleet > 0) { T.warn = 1.5 * fleet; T.crit = 2 * fleet; T.autoApplied = true; }
   rows.forEach(r => {
     r.pct = r.total ? r.disc / r.total * 100 : 0;
     r.outlier = false;
@@ -4238,7 +4241,7 @@ function bvgRender() {
   if (data.dupRows) notes.push(`${data.dupRows.toLocaleString()} duplicate scans (the same staff, time and direction logged twice) are shown in their own column and are ${T.dup ? 'COUNTED in' : 'left out of'} the totals and percentages — tick “Count duplicate scans” to include them.`);
   el('bvgNote').textContent = notes.join(' ');
   el('bvgNote').className = 'bvh-msg' + (notes.length ? ' warn' : '');
-  el('bvgThr').textContent = `Colour rules: High = ${T.crit}% or more of a gate's records (or 3x the overall rate) · Elevated = ${T.warn}% or more (or 2x the overall rate) · gates under ${T.min} records are shown as Low volume and are not judged. The “Very short in/out” cell is coloured when a gate's share of such records is 2x (amber) or 3x (red) the fleet's share.`;
+  el('bvgThr').textContent = (T.autoApplied ? `Limits set automatically from this month's overall rate (${bvgPct(sum.fleet)}): Elevated = 1.5x (${bvgPct(T.warn)}), High = 2x (${bvgPct(T.crit)}). ` : '') + `Colour rules: High = ${T.crit}% or more of a gate's records (or 3x the overall rate) · Elevated = ${T.warn}% or more (or 2x the overall rate) · gates under ${T.min} records are shown as Low volume and are not judged. The “Very short in/out” cell is coloured when a gate's share of such records is 2x (amber) or 3x (red) the fleet's share.`;
   el('bvgExport').disabled = false;
   bvgRenderShift(P);
   if (BVG.trendData) bvgRenderTrend();
@@ -4257,7 +4260,7 @@ async function bvgTrend() {
 function bvgTrendMatrix() {
   const TD = BVG.trendData; if (!TD) return null;
   const T = bvgSettings();
-  const perMonth = TD.data.map(d => { const rows = bvgAdjust(d.rows, T.dup); bvgLevels(rows, T); const m = new Map(); rows.forEach(r => m.set(r.gate.toUpperCase(), r)); return m; });
+  const perMonth = TD.data.map(d => { const rows = bvgAdjust(d.rows, T.dup); bvgLevels(rows, { ...T }); const m = new Map(); rows.forEach(r => m.set(r.gate.toUpperCase(), r)); return m; });
   const gates = new Map();
   perMonth.forEach(m => m.forEach((r, k) => { const g = gates.get(k) || { gate: r.gate, disc: 0 }; g.disc += r.disc; gates.set(k, g); }));
   const list = [...gates.entries()].sort((a, b) => b[1].disc - a[1].disc).map(([k, g]) => {
@@ -4432,6 +4435,14 @@ async function bvgBackfill(fileList) {
 
 function bvgInit() {
   if (!el('bvgCard')) return;
+  // the card remembers the limits you set in this browser
+  const SKEY = 'otats.bvg.settings', IDS = ['bvgWarn', 'bvgCrit', 'bvgMin', 'bvgShort'];
+  try { const sv = JSON.parse(localStorage.getItem(SKEY) || '{}'); IDS.forEach(id => { if (sv[id] !== undefined && sv[id] !== '') el(id).value = sv[id]; }); if (sv.bvgDup) el('bvgDup').checked = true; if (sv.bvgAuto !== undefined) el('bvgAuto').checked = !!sv.bvgAuto; } catch (e) { /* storage unavailable */ }
+  const saveSettings = () => { try { const o = {}; IDS.forEach(id => { o[id] = el(id).value; }); o.bvgDup = el('bvgDup').checked; o.bvgAuto = el('bvgAuto').checked; localStorage.setItem(SKEY, JSON.stringify(o)); } catch (e) { /* ignore */ } };
+  IDS.concat(['bvgDup', 'bvgAuto']).forEach(id => el(id).addEventListener('change', saveSettings));
+  const syncAuto = () => { ['bvgWarn', 'bvgCrit'].forEach(id => { el(id).disabled = el('bvgAuto').checked; }); };
+  syncAuto(); el('bvgAuto').addEventListener('change', () => { syncAuto(); bvgRender(); });
+  ['bvgWarn', 'bvgCrit', 'bvgMin'].forEach(id => el(id).addEventListener('input', saveSettings));
   el('bvgMonth').addEventListener('change', () => bvgRunIfChanged());
   el('bvgRefresh').addEventListener('click', () => { BVG.duty = null; BVG.cache.clear(); BVG.trendData = null; el('bvgTrend').innerHTML = ''; BVG.key = ''; bvgRun(); });
   el('bvgSort').addEventListener('change', bvgRender);

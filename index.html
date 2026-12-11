@@ -914,6 +914,8 @@ body.role-hr .quick-tile[data-goto="tabValidator"],body.role-hr .quick-tile[data
 .bvg-badge.low,td.bvg-c-low{background:#f1f5f9;color:#64748b;}
 td.bvg-c-crit,td.bvg-c-warn,td.bvg-c-ok,td.bvg-c-low{font-weight:800;}
 .bvg-heat td,.bvg-heat th{white-space:nowrap;}
+.bvg-click{cursor:pointer;}tr.bvg-click:hover td{background:#f3f7ff;}.bvg-row.bvg-click:hover{background:#f3f7ff;border-radius:8px;}
+.bvg-find td{vertical-align:top;font-size:12px;}.bvg-find small{font-size:10.5px;}.bvg-hit{font-weight:800;color:#b91c1c;}
 .bvg-chip{display:inline-block;margin:2px 5px 2px 0;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;}
 .bvg-chip.crit{background:#fee2e2;color:#b91c1c;}.bvg-chip.warn{background:#fef3c7;color:#92400e;}.bvg-chip.ok{background:#dcfce7;color:#166534;}.bvg-chip.low{background:#f1f5f9;color:#64748b;}
 .bvg-two{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
@@ -2720,8 +2722,12 @@ header{padding-left:28px !important;padding-right:28px !important;}
         <h4>Shift type with the most discrepancies, per gate</h4>
         <div class="bvl-tablewrap"><table id="bvgShiftTable"><thead><tr><th rowspan="2">Gate</th><th colspan="4" style="text-align:center;border-bottom:1px solid #e1e8f3">By scan time (first Entry)</th><th rowspan="2">By roster duty code<br><small>top 3 by discrepancies</small></th></tr><tr><th class="bvg-num">Morning<br><small>04:00–11:59</small></th><th class="bvg-num">Evening<br><small>12:00–19:59</small></th><th class="bvg-num">Night<br><small>20:00–03:59</small></th><th>Highest %</th></tr></thead><tbody id="bvgShiftBody"></tbody></table></div>
         <div class="bvh-note" id="bvgShiftNote"></div>
-        <div class="bvl-form" style="margin-top:10px"><div class="bvl-field"><label for="bvgDetailGate">Gate detail</label><select id="bvgDetailGate" style="min-width:230px"></select></div></div>
+        <div class="bvl-form" style="margin-top:10px"><div class="bvl-field" id="bvgDetailAnchor"><label for="bvgDetailGate">Gate detail &amp; findings <span class="bvl-dim" style="text-transform:none;letter-spacing:0;font-weight:500">(or click a gate above)</span></label><select id="bvgDetailGate" style="min-width:230px"></select></div></div>
         <div id="bvgDetail"></div>
+        <h4>Findings behind this gate's discrepancies</h4>
+        <div class="bvl-form"><div class="bvl-field"><label for="bvgFindType">Issue</label><select id="bvgFindType" style="min-width:240px"><option value="">All issues</option></select></div><div class="bvl-field bvl-btns"><button class="bvh-btn" id="bvgFindExport" type="button" disabled>Export findings to Excel</button></div></div>
+        <div class="bvh-note" id="bvgFindNote"></div>
+        <div class="bvl-tablewrap" style="max-height:480px"><table id="bvgFindTable" class="bvg-find"><thead><tr><th>Date</th><th>Staff ID</th><th>Name</th><th>Entry</th><th>Exit</th><th>Issue</th><th>Detail</th><th>Shift</th></tr></thead><tbody id="bvgFindBody"></tbody></table></div>
         <details>
           <summary>Monthly trend &amp; recurring problem gates</summary>
           <div style="margin:10px 0"><button class="bvh-btn" id="bvgTrendBtn" type="button">Analyse the stored months (up to 12)</button></div>
@@ -3860,7 +3866,7 @@ async function bvgSave(res, fileName, batchId) {
   const rx = (res.recExc || []).filter(r => r.type !== 'Inconsistent Name').map(r => {
     const base = [r.type, r.id, r.tsText || '', r.dirText || '', r.gate || ''].join('|');
     const n = occ.get(base) || 0; occ.set(base, n + 1);
-    return { k: base + '|' + n, ts: (r.day !== null && r.day !== undefined) ? r.day : res.rep.maxTs, g: r.gate || '', t: r.type, f, b: batchId || '', v: 2 };
+    return { k: base + '|' + n, ts: (r.day !== null && r.day !== undefined) ? r.day : res.rep.maxTs, g: r.gate || '', t: r.type, f, b: batchId || '', v: 2, i: r.id || '', x: r.tsText || '', d: String(r.detail || '').slice(0, 200), dt: r.dirText || '' };
   });
   if (!gl.length && !rx.length) return;
   const db = await bvgOpen();
@@ -3897,7 +3903,7 @@ async function bvgExportData() {
   const rx = await bvhReq(db.transaction('rx').objectStore('rx').getAll());
   const names = [], idx = new Map();
   const nm = g => { if (!idx.has(g)) { idx.set(g, names.length); names.push(g); } return idx.get(g); };
-  return { gates: { names, map: gl.map(x => [x.k, x.ts, nm(x.g)]) }, rx: rx.map(x => [x.k, x.ts, x.g, x.t, x.f, x.b]) };
+  return { gates: { names, map: gl.map(x => [x.k, x.ts, nm(x.g)]) }, rx: rx.map(x => [x.k, x.ts, x.g, x.t, x.f, x.b, x.i || '', x.x || '', x.d || '', x.dt || '']) };
 }
 async function bvgImportData(obj) {
   if (!BVG.available || !obj || (!obj.gates && !obj.rx)) return;
@@ -3907,7 +3913,7 @@ async function bvgImportData(obj) {
   if (obj.gates && Array.isArray(obj.gates.names) && Array.isArray(obj.gates.map)) {
     for (const [k, ts, i] of obj.gates.map) { const g = obj.gates.names[i]; if (typeof k === 'string' && Number.isFinite(ts) && typeof g === 'string') gs.put({ k, ts, g }); }
   }
-  if (Array.isArray(obj.rx)) for (const [k, ts, g, t, f, b] of obj.rx) { if (typeof k === 'string' && Number.isFinite(ts)) rs.put({ k, ts, g: g || '', t: t || '', f: f || '', b: b || '', v: 2 }); }
+  if (Array.isArray(obj.rx)) for (const [k, ts, g, t, f, b, i, x, d, dt] of obj.rx) { if (typeof k === 'string' && Number.isFinite(ts)) rs.put({ k, ts, g: g || '', t: t || '', f: f || '', b: b || '', v: 2, i: i || '', x: x || '', d: d || '', dt: dt || '' }); }
   await bvhDone(tx); BVG.ver++;
 }
 
@@ -3936,11 +3942,22 @@ function bvgAggregate(periods, rx, shortMs) {
   };
   const bump = (o, k, flagged) => { const c = o[k] || (o[k] = { total: 0, disc: 0 }); c.total++; if (flagged) c.disc++; };
   let punchTotal = 0, withGate = 0, dutyPunches = 0, dutyAware = false, dupRows = 0, rejected = 0;
+  const findings = [];   // the actual records behind every discrepancy, for the per-gate findings list
   for (const r of periods) {
     // a "very short" period: Entry and Exit only seconds / a few minutes apart (a reader that logs both directions, or a pass-through)
     const isShort = shortMs > 0 && r.elapsedMs !== null && r.elapsedMs <= shortMs;
     const eff = !!r.flagged || isShort;
     const b = isShort ? 'short' : r.status === BV_STATUS.MISS_EXIT ? 'missExit' : r.status === BV_STATUS.MISS_ENTRY ? 'missEntry' : 'review';
+    if (eff) {
+      const why = (r.details || []).filter(d => d.sev !== 'info').map(d => d.text).join(' ');
+      findings.push({
+        id: r.id, name: r.name || '', day: r.attDay, inTs: r.firstEntryTs, outTs: r.lastExitTs, gIn: r.gateIn || '', gOut: r.gateOut || '',
+        gates: [...new Set((r.gates || []).map(g => g || BVG.UNK))],
+        type: isShort ? 'Very short in/out' : r.status,
+        detail: isShort ? ('Entry and Exit only ' + bvFmtGap(r.elapsedMs) + ' apart — a reader logging both directions, or a pass-through') : why,
+        slot: r.slot || '', duty: r.duty === undefined ? null : r.duty,
+      });
+    }
     if (r.duty !== undefined) dutyAware = true;
     for (const g of (r.gates || [])) {
       punchTotal++; if (g) withGate++;
@@ -3952,10 +3969,11 @@ function bvgAggregate(periods, rx, shortMs) {
   }
   for (const x of rx) {
     const s = slot(x.g);
+    findings.push({ rx: true, id: x.i || '', name: '', day: (x.ts !== undefined && x.ts !== null) ? x.ts : null, raw: x.x || '', dirText: x.dt || '', gates: [x.g || BVG.UNK], type: x.t === 'Exact Duplicate' ? 'Duplicate scan' : 'Rejected row', detail: (x.t || '') + (x.d ? ' — ' + x.d : '') });
     if (x.t === 'Exact Duplicate') { s.dups++; dupRows++; continue; }   // an identical scan logged twice: shown separately
     s.total++; s.disc++; s.rejected++; rejected++;
   }
-  return { rows: [...G.values()], punchTotal, withGate, rejected, dupRows, periods: periods.length, dutyAware, dutyPunches };
+  return { rows: [...G.values()], punchTotal, withGate, rejected, dupRows, periods: periods.length, dutyAware, dutyPunches, findings };
 }
 // Scan-time shift of an attendance period, from its first Entry (an Exit-only period is placed 8.5 h before its Exit).
 function bvgSlotOf(r) {
@@ -4014,7 +4032,7 @@ async function bvgComputeMonth(ym, dutyMap, shortMin) {
 function bvgComputeCurrent(dutyMap, shortMin) {
   const R = bvResult;
   bvgTagShifts(R.results, dutyMap);
-  const rx = (R.recExc || []).filter(r => r.type !== 'Inconsistent Name').map(r => ({ g: r.gate || '', t: r.type }));
+  const rx = (R.recExc || []).filter(r => r.type !== 'Inconsistent Name').map(r => ({ g: r.gate || '', t: r.type, i: r.id, x: r.tsText, d: r.detail, dt: r.dirText, ts: r.day }));
   const data = bvgAggregate(R.results, rx, shortMin * BV_MIN);
   data.label = 'Current upload — ' + (R.fileName || 'biometric report'); data.ym = null;
   return data;
@@ -4101,11 +4119,71 @@ function bvgRenderShift(P) {
   BVG.shiftP = P;
   bvgRenderDetail();
 }
+// ---- findings: the actual records behind a gate's discrepancies ----
+function bvgFindingsFor() {
+  const P = BVG.shiftP, gate = el('bvgDetailGate').value;
+  if (!P || !gate) return { gate: '', all: [] };
+  const key = gate.toUpperCase();
+  return { gate, all: (P.data.findings || []).filter(f => f.gates.some(g => g.toUpperCase() === key)) };
+}
+function bvgFindCells(f, gate, dir) {
+  const key = gate.toUpperCase();
+  const nm = f.name || ((dir && dir.get(normalizeEmployeeKey(f.id))) || {}).name || '';
+  const date = f.day !== null && f.day !== undefined ? bvFmtDate(f.day) : '';
+  let inTxt, outTxt;
+  if (f.rx) { inTxt = [f.raw, f.dirText].filter(Boolean).join(' · ') || '—'; outTxt = ''; }
+  else { inTxt = f.inTs !== null ? bvFmtTime(f.inTs) : 'missing'; outTxt = f.outTs !== null ? bvFmtTime(f.outTs) : 'missing'; }
+  return { date, id: f.id, name: nm, inTxt, inGate: f.rx ? f.gates[0] : (f.inTs !== null ? (f.gIn || BVG.UNK) : ''), outTxt, outGate: f.rx ? '' : (f.outTs !== null ? (f.gOut || BVG.UNK) : ''), type: f.type, detail: f.detail || '', shift: [f.slot, f.duty].filter(Boolean).join(' · '), hitIn: (f.gIn || BVG.UNK).toUpperCase() === key, hitOut: (f.gOut || BVG.UNK).toUpperCase() === key };
+}
+function bvgRenderFindings(rebuild) {
+  const { gate, all } = bvgFindingsFor();
+  const sel = el('bvgFindType');
+  if (rebuild) {
+    const cnt = {}; all.forEach(f => { cnt[f.type] = (cnt[f.type] || 0) + 1; });
+    const prev = sel.value;
+    sel.innerHTML = `<option value="">All issues (${all.length.toLocaleString()})</option>` + Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<option value="${esc(t)}">${esc(t)} (${n.toLocaleString()})</option>`).join('');
+    sel.value = cnt[prev] ? prev : '';
+  }
+  const type = sel.value;
+  const list = all.filter(f => !type || f.type === type).sort((a, b) => ((a.day === null ? 0 : a.day) - (b.day === null ? 0 : b.day)) || String(a.id).localeCompare(String(b.id)));
+  BVG.findList = { gate, list };
+  let dir = null; try { dir = bvlStaffDirectory(); } catch (e) { /* names are optional */ }
+  const CAP = 500;
+  el('bvgFindExport').disabled = !list.length;
+  el('bvgFindNote').textContent = !gate ? '' : list.length
+    ? `${gate}: ${list.length.toLocaleString()} record${list.length === 1 ? '' : 's'}${list.length > CAP ? ` — showing the first ${CAP}; the Excel export has all of them` : ''}. A period appears under every gate that recorded one of its scans (the gate in bold). Duplicate scans are listed here but only counted when “Count duplicate scans” is ticked.`
+    : `No discrepancy records for ${gate} in this selection.`;
+  el('bvgFindBody').innerHTML = list.slice(0, CAP).map(f => {
+    const c = bvgFindCells(f, gate, dir);
+    const g = (txt, gt, hit) => txt === '' ? '<span class="bvl-dim">—</span>' : `${esc(txt)}${gt ? `<br><small class="${hit ? 'bvg-hit' : 'bvl-dim'}">${esc(gt)}</small>` : ''}`;
+    return `<tr><td>${esc(c.date)}</td><td>${esc(c.id)}</td><td>${esc(c.name)}</td><td>${g(c.inTxt, c.inGate, c.hitIn)}</td><td>${g(c.outTxt, c.outGate, c.hitOut)}</td><td><span class="bvg-badge ${f.type === 'Very short in/out' ? 'warn' : f.rx ? 'low' : 'crit'}">${esc(c.type)}</span></td><td title="${esc(c.detail)}">${esc(c.detail.length > 170 ? c.detail.slice(0, 167) + '…' : c.detail)}</td><td>${esc(c.shift)}</td></tr>`;
+  }).join('');
+}
+async function bvgFindExport() {
+  const F = BVG.findList; if (!F || !F.list.length) return;
+  try {
+    let dir = null; try { dir = bvlStaffDirectory(); } catch (e) { /* optional */ }
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Findings');
+    ws.addRow([`Gate findings — ${F.gate} — ${BVG.last ? BVG.last.data.label : ''}`]).font = { bold: true, size: 13 };
+    ws.addRow([]);
+    ws.addRow(['Date', 'Staff ID', 'Name', 'Entry / raw record', 'Entry gate', 'Exit', 'Exit gate', 'Issue', 'Detail', 'Shift (scan time · roster code)']).font = { bold: true };
+    F.list.forEach(f => { const c = bvgFindCells(f, F.gate, dir); ws.addRow([c.date, c.id, c.name, c.inTxt, c.inGate, c.outTxt, c.outGate, c.type, c.detail, c.shift]); });
+    ws.columns.forEach((c, i) => { c.width = [12, 12, 26, 22, 28, 12, 28, 20, 70, 24][i]; });
+    ws.views = [{ state: 'frozen', ySplit: 3 }];
+    bvDownload(new Blob([await wb.xlsx.writeBuffer()], { type: XLSX_MIME }), `Gate_Findings_${F.gate.replace(/[^\w\-]+/g, '_')}.xlsx`);
+  } catch (e) { console.error(e); bvgMsg('Export failed: ' + e.message, 'error'); }
+}
+function bvgPickGate(gate) {
+  const sel = el('bvgDetailGate'); if (!gate || !sel) return;
+  sel.value = gate; bvgRenderDetail();
+  el('bvgDetailAnchor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function bvgRenderDetail() {
   const P = BVG.shiftP; if (!P) return;
   const g = P.rows.find(r => r.gate === el('bvgDetailGate').value);
   const box = el('bvgDetail');
-  if (!g) { box.innerHTML = ''; return; }
+  if (!g) { box.innerHTML = ''; bvgRenderFindings(true); return; }
   const { T, sum, data } = P;
   const line = (name, c) => { const lv = bvgCellLevel(c.total, c.disc, T, sum.fleet); return `<tr><td>${esc(name)}</td><td class="bvg-num">${c.total.toLocaleString()}</td><td class="bvg-num">${c.disc.toLocaleString()}</td><td class="bvg-num bvg-c-${lv}">${bvgPct(bvgCellPct(c))}</td><td><span class="bvg-badge ${lv}">${esc(BVG_LEVEL[lv].short)}</span></td></tr>`; };
   const head = (a) => `<thead><tr><th>${a}</th><th class="bvg-num">Records</th><th class="bvg-num">Discrepancies</th><th class="bvg-num">%</th><th>Level</th></tr></thead>`;
@@ -4116,6 +4194,7 @@ function bvgRenderDetail() {
     dutyBlock = `<div class="bvl-tablewrap" style="max-height:300px"><table>${head('Roster duty code')}<tbody>${dl.map(([k, c]) => line(k, c)).join('') || '<tr><td colspan="5" class="bvl-dim">No scans.</td></tr>'}</tbody></table></div>`;
   }
   box.innerHTML = `<div class="bvg-two"><div><h4 style="margin-top:6px">By scan time</h4><div class="bvl-tablewrap"><table>${head('Shift (first Entry)')}<tbody>${slotRows}</tbody></table></div></div><div><h4 style="margin-top:6px">By roster duty code</h4>${dutyBlock}</div></div>`;
+  bvgRenderFindings(true);
 }
 
 function bvgRender() {
@@ -4138,13 +4217,13 @@ function bvgRender() {
   el('bvgChart').innerHTML = rows.map((r, i) => {
     const v = metric(r);
     const txt = sortBy === 'short' ? `<b>${r.short.toLocaleString()}</b> short · ${r.disc.toLocaleString()} disc.` : `<b>${r.disc.toLocaleString()}</b> · ${bvgPct(r.pct)}`;
-    return `<div class="bvg-row" title="${esc(r.gate)} — ${r.disc.toLocaleString()} of ${r.total.toLocaleString()} records (${bvgPct(r.pct)}) · ${r.short.toLocaleString()} very short in/out · ${esc(BVG_LEVEL[r.level].label)}">
+    return `<div class="bvg-row bvg-click" data-gate="${esc(r.gate)}" title="${esc(r.gate)} — ${r.disc.toLocaleString()} of ${r.total.toLocaleString()} records (${bvgPct(r.pct)}) · ${r.short.toLocaleString()} very short in/out · ${esc(BVG_LEVEL[r.level].label)}">
       <div class="bvg-rk">${i + 1}</div><div class="bvg-name">${esc(r.gate)}</div>
       <div class="bvg-track"><div class="bvg-bar ${sortBy === 'short' ? (r.shortLevel || 'low') : r.level}" style="width:${v > 0 ? Math.max(1.5, v / max * 100) : 0}%"></div></div>
       <div class="bvg-val">${txt}${r.outlier ? ' <span class="bvg-up" title="At least 2x the overall discrepancy rate of all gates">▲</span>' : ''}</div></div>`;
   }).join('') || '<div class="bvl-dim">No gate data for this selection.</div>';
   el('bvgShortTh').innerHTML = `Very short in/out<br><small>≤ ${T.short} min</small>`;
-  el('bvgTbody').innerHTML = rows.map((r, i) => `<tr>
+  el('bvgTbody').innerHTML = rows.map((r, i) => `<tr class="bvg-click" data-gate="${esc(r.gate)}" title="Click to see the records behind this gate's discrepancies">
     <td class="bvg-num">${i + 1}</td><td><b>${esc(r.gate)}</b></td>
     <td class="bvg-num">${r.total.toLocaleString()}</td><td class="bvg-num">${r.disc.toLocaleString()}</td>
     <td class="bvg-num bvg-c-${r.level}">${bvgPct(r.pct)}</td>
@@ -4363,6 +4442,9 @@ function bvgInit() {
   el('bvgTrendBtn').addEventListener('click', () => { bvgTrend().catch(e => { el('bvgTrend').innerHTML = '<div class="bvh-msg error">Trend failed: ' + esc(e.message) + '</div>'; }); });
   el('bvgExport').disabled = true;
   el('bvgDetailGate').addEventListener('change', bvgRenderDetail);
+  el('bvgFindType').addEventListener('change', () => bvgRenderFindings(false));
+  el('bvgFindExport').addEventListener('click', bvgFindExport);
+  ['bvgChart', 'bvgTbody'].forEach(id => el(id).addEventListener('click', ev => { const t = ev.target.closest('[data-gate]'); if (t) bvgPickGate(t.getAttribute('data-gate')); }));
   el('bvgFill').addEventListener('click', () => el('bvgFillInput').click());
   el('bvgFillInput').addEventListener('change', ev => { const fl = Array.from(ev.target.files || []); ev.target.value = ''; bvgBackfill(fl); });
 }
@@ -8328,6 +8410,7 @@ function bvBuildResult(st, p, S, rep, prevEndTs, nextStartTs) {
     attDay, elapsedMs, spans, status, flagged: !BV_OK_STATUSES.has(status), details,
     nRecords: recs.length, nE: entries.length, nX: exits.length,
     gates: recs.map(r => r.g || ''),
+    gateIn: firstEntry ? (firstEntry.g || '') : '', gateOut: lastExit ? (lastExit.g || '') : '',
   };
 }
 

@@ -914,6 +914,8 @@ body.role-hr .quick-tile[data-goto="tabValidator"],body.role-hr .quick-tile[data
 .bvg-badge.low,td.bvg-c-low{background:#f1f5f9;color:#64748b;}
 td.bvg-c-crit,td.bvg-c-warn,td.bvg-c-ok,td.bvg-c-low{font-weight:800;}
 .bvg-heat td,.bvg-heat th{white-space:nowrap;}
+.st-table td,.st-table th{font-size:12px;vertical-align:top;}.st-table code{font-size:11px;white-space:pre-wrap;word-break:break-word;}tr.st-fail td{background:#fee2e2;}
+body.role-hr #stCard{display:none !important;}
 .bvg-click{cursor:pointer;}tr.bvg-click:hover td{background:#f3f7ff;}.bvg-row.bvg-click:hover{background:#f3f7ff;border-radius:8px;}
 .bvg-find td{vertical-align:top;font-size:12px;}.bvg-find small{font-size:10.5px;}.bvg-hit{font-weight:800;color:#b91c1c;}
 .bvg-chip{display:inline-block;margin:2px 5px 2px 0;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;}
@@ -2387,7 +2389,7 @@ header{padding-left:28px !important;padding-right:28px !important;}
                 <input class="frs-filter" id="frDeptFilter" type="search" placeholder="Filter mappings…" aria-label="Filter mappings">
               </div>
               <div class="frs-wrap"><table class="frs-tbl" id="frDeptTbl"></table></div>
-              <small>The roster has no Department column, so a position that is not in the working-hours table above gets its Department from here. Use <b>*</b> at the end of a position to match a prefix (e.g. <code>MEP*</code>). Working hours are optional: fill in Total Hours, Break and Handover to deduct them (Productive = total − break − handover); leave all three empty for no deduction. A position that is also in the table above uses that table's hours. Unmapped positions show as “Unassigned”. Click <b>Edit</b> on a row to change it, then <b>Save changes</b>; the Fatigue Risk report always uses the last saved mapping. Stored in this browser.</small>
+              <small>The roster has no Department column, so a position that is not in the working-hours table above gets its Department from here. Use <b>*</b> at the end of a position to match a prefix (e.g. <code>MEP*</code>). Working hours are optional: fill in Total Hours, Break and Handover to deduct them (Productive = total − break − handover); leave all three empty for no deduction. A position that is also in the table above uses that table's hours. Maintenance (INM) positions with no hours entered here or in the table above use the shared position table: 9:00 shift with a 1:00 break, and 8:30 with a 0:30 handover for Engineers and OCC (MEP-OCC-ELEC / MEP-OCC-MECH). Unmapped positions show as “Unassigned”. Click <b>Edit</b> on a row to change it, then <b>Save changes</b>; the Fatigue Risk report always uses the last saved mapping. Stored in this browser.</small>
             </div>
           </div>
           <div class="utb-actions" style="margin-top:12px">
@@ -2748,6 +2750,31 @@ header{padding-left:28px !important;padding-right:28px !important;}
       </div>
     </div>
 
+    <div class="payslip-table-card bvh-card" id="stCard">
+      <details>
+        <summary style="cursor:pointer;font-weight:800;color:#10264d">Calculation self-test <span class="bvh-pill" id="stCount"></span></summary>
+        <div class="bvh-sub" style="margin-top:8px">Re-checks the calculations (worked minutes, Under Time, attendance status) against cases with known answers. Run it after every new version of this file — a ✘ means a result has changed. It only reads the cases; it never touches stored data.</div>
+        <div class="bvl-form"><div class="bvl-field bvl-btns"><button class="bvh-btn primary" id="stRun" type="button">Run self-test</button><button class="bvh-btn" id="stExport" type="button">Export all cases</button></div></div>
+        <div id="stSummary" style="margin:6px 0"></div>
+        <div class="bvh-msg" id="stMsg"></div>
+        <div class="bvl-tablewrap" style="max-height:440px"><table class="st-table"><thead><tr><th></th><th>From</th><th>Type</th><th>Case</th><th>Expected</th><th>Actual</th></tr></thead><tbody id="stBody"></tbody></table></div>
+        <details style="margin-top:12px">
+          <summary>Rules in force — the values every tab reads</summary>
+          <div class="bvh-note">These come from one place in the file (<code>RULES</code>). Overtime, Under Time and Night Shift all use these same numbers, and the self-test checks that they stay identical.</div>
+          <div class="bvl-tablewrap"><table class="st-table"><thead><tr><th>Rule</th><th>Value</th><th>Defined in</th></tr></thead><tbody id="stRulesBody"></tbody></table></div>
+        </details>
+        <details style="margin-top:12px">
+          <summary>Add your own cases (real examples with the answer you expect)</summary>
+          <div class="bvh-note">Paste a JSON list. Times are 24-hour; shifts that cross midnight just have an end time earlier than the start. Each case is one of three kinds:<pre style="white-space:pre-wrap;font-size:11.5px">{"name":"My example","type":"workmin","actual":"06:10:00 - 14:30:00","dispatched":"E-ENG\n06:00 - 14:30","expect":{"minutes":500}}
+{"name":"My example","type":"undertime","sch":{"start":"06:00","end":"14:30","fixed":510},"in":"2026-11-03 06:12","out":"2026-11-03 14:30","expect":{"late":12,"early":0,"under":12,"tags":["Late","Under Time"]}}
+{"name":"My example","type":"biometric","rows":[["1001","2026-11-03 06:00:00","Entry"],["1001","2026-11-03 14:30:00","Exit"]],"expect":[{"id":"1001","day":"2026-11-03","status":"Valid"}]}</pre>
+          Put the cases inside [ ] separated by commas. They are saved in this browser and included by “Export all cases”.</div>
+          <textarea id="stCustom" rows="9" style="width:100%;font-family:monospace;font-size:12px;box-sizing:border-box" placeholder="[ ]"></textarea>
+        </details>
+        <script type="application/json" id="stBuiltin">[{"name": "Worked minutes: on time", "type": "workmin", "actual": "06:00:00 - 14:30:00", "dispatched": "E-ENG\n06:00 - 14:30", "expect": {"minutes": 510}}, {"name": "Worked minutes: arrives 15 min late", "type": "workmin", "actual": "06:15:00 - 14:30:00", "dispatched": "E-ENG\n06:00 - 14:30", "expect": {"minutes": 495}}, {"name": "Worked minutes: early arrival is not counted", "type": "workmin", "actual": "05:45:00 - 14:30:00", "dispatched": "E-ENG\n06:00 - 14:30", "expect": {"minutes": 510}}, {"name": "Worked minutes: overnight shift", "type": "workmin", "actual": "22:00:00 - 06:00:00", "dispatched": "N1\n22:00 - 06:00", "expect": {"minutes": 480}}, {"name": "Worked minutes: overnight, 20 min late", "type": "workmin", "actual": "22:20:00 - 06:00:00", "dispatched": "N1\n22:00 - 06:00", "expect": {"minutes": 460}}, {"name": "Worked minutes: shift starting near midnight, early arrival", "type": "workmin", "actual": "23:20:00 - 07:35:00", "dispatched": "N2\n23:30 - 07:30", "expect": {"minutes": 485}}, {"name": "Worked minutes: unreadable punch gives no value", "type": "workmin", "actual": "garbage", "dispatched": "E-ENG\n06:00 - 14:30", "expect": {"minutes": null}}, {"name": "Worked minutes: rest-day code without times gives no value", "type": "workmin", "actual": "06:00:00 - 14:30:00", "dispatched": "RD", "expect": {"minutes": null}}, {"name": "Under Time: on time, full shift", "type": "undertime", "sch": {"start": "06:00", "end": "14:30", "fixed": 510}, "in": "2026-11-03 06:00", "out": "2026-11-03 14:30", "expect": {"late": 0, "early": 0, "under": 0, "tags": ["No Under Time"]}}, {"name": "Under Time: 12 min late", "type": "undertime", "sch": {"start": "06:00", "end": "14:30", "fixed": 510}, "in": "2026-11-03 06:12", "out": "2026-11-03 14:30", "expect": {"late": 12, "early": 0, "under": 12, "tags": ["Late", "Under Time"]}}, {"name": "Under Time: leaves 20 min early", "type": "undertime", "sch": {"start": "06:00", "end": "14:30", "fixed": 510}, "in": "2026-11-03 06:00", "out": "2026-11-03 14:10", "expect": {"late": 0, "early": 20, "under": 20, "tags": ["Early Out", "Under Time"]}}, {"name": "Under Time: arrives early, stays to the end", "type": "undertime", "sch": {"start": "06:00", "end": "14:30", "fixed": 510}, "in": "2026-11-03 05:50", "out": "2026-11-03 14:30", "expect": {"late": 0, "early": 0, "under": 0, "tags": ["No Under Time"]}}, {"name": "Under Time: night shift across midnight, on time", "type": "undertime", "sch": {"start": "22:00", "end": "06:00", "fixed": 480}, "in": "2026-11-03 21:55", "out": "2026-11-04 06:05", "expect": {"late": 0, "early": 0, "under": 0, "tags": ["No Under Time"]}}, {"name": "Under Time: night shift, 15 min late", "type": "undertime", "sch": {"start": "22:00", "end": "06:00", "fixed": 480}, "in": "2026-11-03 22:15", "out": "2026-11-04 06:00", "expect": {"late": 15, "early": 0, "under": 15, "tags": ["Late", "Under Time"]}}, {"name": "Under Time: no clock-out is not counted", "type": "undertime", "sch": {"start": "06:00", "end": "14:30", "fixed": 510}, "in": "2026-11-03 06:00", "out": null, "expect": {"kind": "incomplete", "tags": ["Missing Clock-Out"]}}, {"name": "Under Time: no biometric record is not counted", "type": "undertime", "sch": {"start": "06:00", "end": "14:30", "fixed": 510}, "in": "2026-11-03 06:00", "hasBio": false, "expect": {"kind": "missing", "tags": ["No Biometric Record"]}}, {"name": "Biometric: normal day", "type": "biometric", "rows": [["1001", "2026-11-03 06:00:00", "Entry"], ["1001", "2026-11-03 14:30:00", "Exit"]], "expect": [{"id": "1001", "day": "2026-11-03", "status": "Valid"}]}, {"name": "Biometric: missing exit", "type": "biometric", "rows": [["1001", "2026-11-03 06:00:00", "Entry"]], "expect": [{"id": "1001", "day": "2026-11-03", "status": "Missing Exit"}]}, {"name": "Biometric: missing entry", "type": "biometric", "rows": [["1001", "2026-11-03 14:30:00", "Exit"]], "expect": [{"id": "1001", "day": "2026-11-03", "status": "Missing Entry"}]}, {"name": "Biometric: overnight shift is one valid period", "type": "biometric", "rows": [["1001", "2026-11-03 22:00:00", "Entry"], ["1001", "2026-11-04 06:00:00", "Exit"]], "expect": [{"id": "1001", "day": "2026-11-03", "status": "Valid - Overnight"}]}, {"name": "Biometric: two staff are judged separately", "type": "biometric", "rows": [["1001", "2026-11-03 06:00:00", "Entry"], ["1001", "2026-11-03 14:30:00", "Exit"], ["1002", "2026-11-03 07:00:00", "Entry"]], "expect": [{"id": "1001", "day": "2026-11-03", "status": "Valid"}, {"id": "1002", "day": "2026-11-03", "status": "Missing Exit"}]}, {"name": "Biometric: entry and exit 3 minutes apart needs review", "type": "biometric", "rows": [["1001", "2026-11-03 06:00:00", "Entry"], ["1001", "2026-11-03 06:03:00", "Exit"]], "expect": [{"id": "1001", "day": "2026-11-03", "status": "Needs Review"}]}, {"name": "Rules: normal hours, position not in table", "type": "rules", "fn": "normalDuty", "position": "ZZZ-UNKNOWN", "date": "2026-11-03", "line": "", "bf": 0, "expect": 510}, {"name": "Rules: normal hours for breastfeeding staff are 1:00 shorter", "type": "rules", "fn": "normalDuty", "position": "ZZZ-UNKNOWN", "date": "2026-11-03", "line": "", "bf": 60, "expect": 450}, {"name": "Rules: required duty, normal day", "type": "rules", "fn": "required", "base": 510, "ramadan": false, "bf": false, "expect": 510}, {"name": "Rules: required duty in Ramadan (IS)", "type": "rules", "fn": "required", "base": 510, "ramadan": true, "bf": false, "expect": 360}, {"name": "Rules: required duty, breastfeeding", "type": "rules", "fn": "required", "base": 510, "ramadan": false, "bf": true, "expect": 450}, {"name": "Rules: Ramadan and breastfeeding together — the lower wins", "type": "rules", "fn": "required", "base": 510, "ramadan": true, "bf": true, "expect": 360}, {"name": "Rules: a duty already shorter than 6:00 is not raised in Ramadan", "type": "rules", "fn": "required", "base": 330, "ramadan": true, "bf": false, "expect": 330}, {"name": "Rules: Ramadan applies to IS on a date inside the range", "type": "rules", "fn": "ramadan", "religion": "IS", "date": "2026-03-05", "range": {"start": "2026-02-18", "end": "2026-03-19"}, "expect": true}, {"name": "Rules: Ramadan does not apply to NO-IS", "type": "rules", "fn": "ramadan", "religion": "NO-IS", "date": "2026-03-05", "range": {"start": "2026-02-18", "end": "2026-03-19"}, "expect": false}, {"name": "Rules: Ramadan does not apply the day after the range", "type": "rules", "fn": "ramadan", "religion": "IS", "date": "2026-03-20", "range": {"start": "2026-02-18", "end": "2026-03-19"}, "expect": false}, {"name": "Rules: Ramadan does not apply when no dates are set", "type": "rules", "fn": "ramadan", "religion": "IS", "date": "2026-03-05", "expect": false}, {"name": "Rules: RDOT code is an override", "type": "rules", "fn": "override", "text": "RDOT-L", "expect": true}, {"name": "Rules: RD code is an override", "type": "rules", "fn": "override", "text": "RD", "expect": true}, {"name": "Rules: ROT code is an override", "type": "rules", "fn": "override", "text": "ROT", "expect": true}, {"name": "Rules: a normal shift code is not an override", "type": "rules", "fn": "override", "text": "E-ENG\n06:00 - 14:30", "expect": false}, {"name": "Rules: empty Dispatched is not an override", "type": "rules", "fn": "override", "text": "", "expect": false}, {"type": "safix", "position": "SA", "dateVal": "10.03.2026", "minutes": 300, "name": "Saved history: SA rest-day call-in RDOT is left alone", "dispatched": "RDOT\n06:00 - 16:30", "expect": {"minutes": 300}}, {"type": "safix", "position": "SA", "dateVal": "10.03.2026", "minutes": 300, "name": "Saved history: SA rest-day call-in RDOT4C1 (area code) is left alone", "dispatched": "RDOT4C1\n06:00 - 16:30", "expect": {"minutes": 300}}, {"type": "safix", "position": "SA", "dateVal": "10.03.2026", "minutes": 300, "name": "Saved history: SA rest-day call-in EOT3A2 is left alone", "dispatched": "EOT3A2\n06:00 - 16:30", "expect": {"minutes": 300}}, {"type": "safix", "position": "SA", "dateVal": "10.03.2026", "minutes": 300, "name": "Saved history: SA ordinary duty is capped at dispatched minus fixed (10:30)", "dispatched": "E-ENG\n06:00 - 18:00", "expect": {"minutes": 90}}, {"type": "safix", "position": "SA", "dateVal": "10.03.2026", "minutes": 300, "name": "Saved history: SA ordinary duty within fixed hours pays nothing", "dispatched": "E-ENG\n06:00 - 16:30", "expect": {"minutes": 0}}, {"name": "Fatigue: Maintenance position (Civil Tec) — 9:00 shift, 1:00 break", "type": "fatigueRef", "position": "CIVIL TEC", "expect": {"total": 540, "brk": 60, "hand": 0}}, {"name": "Fatigue: Maintenance position written with extra spaces and mixed case", "type": "fatigueRef", "position": "MEP Plumbing  Sup", "expect": {"total": 540, "brk": 60, "hand": 0}}, {"name": "Fatigue: Maintenance — Work Order Closure", "type": "fatigueRef", "position": "WORK ORDER CLOSURE", "expect": {"total": 540, "brk": 60, "hand": 0}}, {"name": "Fatigue: Engineer — 8:30 shift, 0:30 handover, no break", "type": "fatigueRef", "position": "Engineer", "expect": {"total": 510, "brk": 0, "hand": 30}}, {"name": "Fatigue: OCC electrical — 8:30 shift, 0:30 handover", "type": "fatigueRef", "position": "MEP-OCC-ELEC", "expect": {"total": 510, "brk": 0, "hand": 30}}, {"name": "Fatigue: OCC mechanical — 8:30 shift, 0:30 handover", "type": "fatigueRef", "position": "MEP-OCC-MECH", "expect": {"total": 510, "brk": 0, "hand": 30}}, {"name": "Fatigue: Operations Station Agent keeps its own table (9:30, 1:00 break, 0:30 handover)", "type": "fatigueRef", "position": "SA", "expect": {"total": 570, "brk": 60, "hand": 30}}, {"name": "Fatigue: Operations Train Ambassador keeps its own table (8:30, 0:30 handover)", "type": "fatigueRef", "position": "TA", "expect": {"total": 510, "brk": 0, "hand": 30}}, {"name": "Fatigue: an unknown position has no hours", "type": "fatigueRef", "position": "SOME NEW POSITION", "expect": null}]</script>
+      </details>
+    </div>
+
     <div id="bvResults" style="display:none">
       <div class="summary" id="bvSummary"></div>
 
@@ -2818,41 +2845,69 @@ header{padding-left:28px !important;padding-right:28px !important;}
 
 
 <script>
-const FIXED_STANDARD_MIN = 8*60+30;   // 8:30 — default fallback for any position not in the table below
-const THRESHOLD_MIN = 8*60+50;        // 8:50
+// ===== RULES — the single place where the working-time rule numbers are defined ====================================
+// Every tab (Overtime, Under Time, Night Shift …) reads these. The older constant names below are kept only as aliases
+// of these values, so a rule changed here changes everywhere and the tabs can never drift apart.
+const RULES = Object.freeze({
+  defaultDutyMin: 8*60+30,         // 8:30 — normal working hours for a position that is not in the position table
+  extendedThresholdMin: 8*60+50,   // 8:50 — dispatched duty longer than this counts as an extended dispatch
+  ramadanIsDutyMin: 6*60,          // 6:00 — normal working hours for religion "IS" staff during Ramadan
+  ramadanMaxPayableMin: 8*60+30,   // 8:30 — most working time payable on a Ramadan day (IS)
+  bfReductionMin: 60,              // 1:00 — breastfeeding staff's normal duty is this much shorter
+  minOtMin: 30,                    // overtime under 0:30 is not payable
+  maxPlausibleWorkingMin: 14*60,   // working hours above 14:00 are treated as a bad punch
+  maxOtWorkingMin: 12*60,          // overtime never counts working hours above 12:00
+  // Fatigue Risk — Maintenance (INM) positions that have no hours of their own in the Fatigue tables:
+  maintBreakMin: 60,               // normal Maintenance positions: 9:00 shift with a 1:00 break
+  occEngBreakMin: 0,               // OCC and Engineer positions: 8:30 shift, no break …
+  occEngHandoverMin: 30,           // … but a 0:30 handover
+  occEngPositions: ['ENGINEER', 'MEP-OCC-ELEC', 'MEP-OCC-MECH'],
+});
+const FIXED_STANDARD_MIN = RULES.defaultDutyMin;   // alias — fallback for any position not in the table below
+const THRESHOLD_MIN = RULES.extendedThresholdMin;  // alias
 // Breastfeeding staff (IDs entered in the Under Time tab) have a normal duty 1:00 shorter (e.g. 7:30), so for overtime
 // their normal hours and the "extended dispatch" threshold are both 1:00 lower: anything dispatched beyond their 7:30 is an extension.
 function otIsBreastfeedingStaff(id) {
   try { return id !== undefined && id !== null && id !== '' && utbBfSet().has(String(normalizeEmployeeKey(id))); } catch (e) { return false; }
 }
-function otBfReductionMin(id) { return otIsBreastfeedingStaff(id) ? 60 : 0; }
+function otBfReductionMin(id) { return otIsBreastfeedingStaff(id) ? RULES.bfReductionMin : 0; }
+// Shared rule functions — every tab asks these instead of repeating the formula.
+// Normal (fixed) working minutes for a staff member on a date, after the breastfeeding reduction (pass 0 when it does not apply).
+function rulesNormalDutyMin(position, dateMs, line, bfReductionMin) {
+  return Math.max(0, getFixedMinutesForPosition(position, dateMs, line) - (bfReductionMin || 0));
+}
+// Does the Ramadan rule apply: religion "IS", on a date inside a configured Ramadan range. dateMs is a UTC-midnight timestamp.
+function rulesRamadanApplies(religion, dateMs, range) {
+  if (!range || dateMs === null || dateMs === undefined) return false;
+  return isReligionIS(typeof religion === 'string' ? religion : String(religion == null ? '' : religion)) && dcInAny(dateMs, range);
+}
+function rulesIsBreastfeeding(id) { return otIsBreastfeedingStaff(id); }
+// Working-hours reference (shift, break, handover) for a Maintenance position, from the position table every tab uses.
+// Returns null for a position that is not a Maintenance (INM) position.
+function rulesMaintenanceHours(position, deptLabel) {
+  const key = resolvePositionKey(position);
+  if (!key || INM_FIXED_MIN[key] === undefined) return null;
+  const occEng = RULES.occEngPositions.includes(key);
+  return { abbr: key, name: key, dept: deptLabel || 'INM (Infrastructure Maintenance)', totalMin: INM_FIXED_MIN[key],
+           breakMin: occEng ? RULES.occEngBreakMin : RULES.maintBreakMin, handMin: occEng ? RULES.occEngHandoverMin : 0 };
+}
+// Required duty minutes from a base figure: Ramadan (IS) and breastfeeding each lower it; the lower of the two wins.
+function rulesRequiredDuty(base, ramadanOn, bfOn) {
+  let req = base, ramReduced = false, bfLower = false;
+  const bfMin = Math.max(0, base - RULES.bfReductionMin);
+  if (ramadanOn && RULES.ramadanIsDutyMin < req) { req = RULES.ramadanIsDutyMin; ramReduced = true; }
+  if (bfOn && bfMin < req) { req = bfMin; bfLower = true; }
+  return { req, ramReduced, bfLower, bfMin };
+}
 
 // Fixed working hours per position (from the roster's official shift-hours table).
 // Positions are matched case-insensitively; either the abbreviation ("TA") or the
 // full name ("Train Ambassador") in the roster's Position column will match, and a
 // "Full Name (ABBR)" style value matches via its abbreviation. Minutes fall back to
 // FIXED_STANDARD_MIN (8:30) if a position isn't found here.
-const POSITION_FIXED_MIN = {
-  'DM': 8*60+30, 'OCC DUTY MANAGER': 8*60+30,
-  'TCC': 8*60+30, 'TCC CONTROLLER': 8*60+30,
-  'TC': 8*60+30, 'TRAFFIC CONTROLLER': 8*60+30,
-  'DC': 8*60+30, 'DEPOT CONTROLLER': 8*60+30,
-  'SC': 8*60+30, 'STATION CONTROLLER': 8*60+30, 'ISC-SC': 8*60+30,
-  'EFC': 8*60+30, 'ENGR AND FAULT CONTROLLER': 8*60+30,
-  'LTSS': 8*60+30, 'LEAD TRAIN STAFF SUPERVISOR': 8*60+30,
-  'TSS': 8*60+30, 'TRAIN STAFF SUPERVISOR': 8*60+30,
-  'TA': 8*60+30, 'TRAIN AMBASSADOR': 8*60+30,   // L3 and L5 from 1 Oct 2026 (earlier dates: see POSITION_FIXED_HISTORY); L4 and L6 are always 10:30 (see getFixedMinutesForPosition)
-  'GSM': 8*60+30, 'GROUP STATION MASTER': 8*60+30,
-  'LSS': 8*60+30, 'LEAD STATION SUPERVISOR': 8*60+30,
-  'SS': 8*60+30, 'STATION SUPERVISOR': 8*60+30,
-  'SA': 9*60+30, 'STATION AGENT': 9*60+30,   // current value (from 1 Apr 2026); earlier dates: see POSITION_FIXED_HISTORY
-  'SAMB': 9*60, 'STATION AMBASSADOR': 9*60,
-  'P&R': 8*60+30, 'PARK AND RIDE ATTENDANT': 8*60+30, 'PARK AND RIDE ATTENDANTS': 8*60+30,
-  'AOCC': 8*60+30, 'AIRPORT OCC': 8*60+30,
-  'DS': 8*60+30, 'MASPO DEPOT SHUNTER': 8*60+30,
-  // INM (Infrastructure Maintenance) positions — fixed working hours per the INM position table.
-  // Keys are stored in normalized form (UPPERCASE, single spaces) so roster spellings like
-  // "MEP Plumbing  SUP" (double space) or mixed case still match.
+// INM (Infrastructure Maintenance) positions — fixed working hours per the INM position table.
+// Keys are stored in normalized form (UPPERCASE, single spaces) so roster spellings like "MEP Plumbing  SUP" match.
+const INM_FIXED_MIN = {
   'CIVIL LANDSCAPER': 9*60,
   'CIVIL SUP': 9*60,
   'CIVIL TEC': 9*60,
@@ -2874,6 +2929,26 @@ const POSITION_FIXED_MIN = {
   'MEP-OCC-ELEC': 8*60+30,
   'MEP-OCC-MECH': 8*60+30,
   'WORK ORDER CLOSURE': 9*60,
+};
+const POSITION_FIXED_MIN = {
+  'DM': 8*60+30, 'OCC DUTY MANAGER': 8*60+30,
+  'TCC': 8*60+30, 'TCC CONTROLLER': 8*60+30,
+  'TC': 8*60+30, 'TRAFFIC CONTROLLER': 8*60+30,
+  'DC': 8*60+30, 'DEPOT CONTROLLER': 8*60+30,
+  'SC': 8*60+30, 'STATION CONTROLLER': 8*60+30, 'ISC-SC': 8*60+30,
+  'EFC': 8*60+30, 'ENGR AND FAULT CONTROLLER': 8*60+30,
+  'LTSS': 8*60+30, 'LEAD TRAIN STAFF SUPERVISOR': 8*60+30,
+  'TSS': 8*60+30, 'TRAIN STAFF SUPERVISOR': 8*60+30,
+  'TA': 8*60+30, 'TRAIN AMBASSADOR': 8*60+30,   // L3 and L5 from 1 Oct 2026 (earlier dates: see POSITION_FIXED_HISTORY); L4 and L6 are always 10:30 (see getFixedMinutesForPosition)
+  'GSM': 8*60+30, 'GROUP STATION MASTER': 8*60+30,
+  'LSS': 8*60+30, 'LEAD STATION SUPERVISOR': 8*60+30,
+  'SS': 8*60+30, 'STATION SUPERVISOR': 8*60+30,
+  'SA': 9*60+30, 'STATION AGENT': 9*60+30,   // current value (from 1 Apr 2026); earlier dates: see POSITION_FIXED_HISTORY
+  'SAMB': 9*60, 'STATION AMBASSADOR': 9*60,
+  'P&R': 8*60+30, 'PARK AND RIDE ATTENDANT': 8*60+30, 'PARK AND RIDE ATTENDANTS': 8*60+30,
+  'AOCC': 8*60+30, 'AIRPORT OCC': 8*60+30,
+  'DS': 8*60+30, 'MASPO DEPOT SHUNTER': 8*60+30,
+  ...INM_FIXED_MIN,   // Infrastructure Maintenance positions (listed separately above)
 };
 
 function normalizePosition(raw) {
@@ -2991,9 +3066,9 @@ function getFixedMinutesForPosition(raw, dateMs, lineRaw) {
 // On a day with a valid biometric and a readable duty that no rule changes, the roster's OT stays "As Recorded".
 // (No valid biometric = no OT is a separate rule and always applies.) Set to false to stop paying such days.
 const PAY_UNVALIDATED_AS_RECORDED = true;
-const MIN_OT_MIN = 30;                // OT under 30 minutes is not payable
-const MAX_PLAUSIBLE_WORKING_MIN = 14*60; // Working Hrs above this (14:00) is treated as a bad punch, not real biometric data — no OT considered
-const MAX_OT_WORKING_MIN = 12*60;           // 12:00 — OT calculation never treats working hours as more than this, even when Actual/Dispatched implies more
+const MIN_OT_MIN = RULES.minOtMin;                // OT under 30 minutes is not payable
+const MAX_PLAUSIBLE_WORKING_MIN = RULES.maxPlausibleWorkingMin; // Working Hrs above this (14:00) is treated as a bad punch, not real biometric data — no OT considered
+const MAX_OT_WORKING_MIN = RULES.maxOtWorkingMin;           // 12:00 — OT calculation never treats working hours as more than this, even when Actual/Dispatched implies more
 const ACTUAL_RE = /^\d{1,2}:\d{2}:\d{2}\s*-\s*\d{1,2}:\d{2}:\d{2}$/;
 
 // --- Ramadan configuration -------------------------------------------------
@@ -3002,8 +3077,8 @@ const ACTUAL_RE = /^\d{1,2}:\d{2}:\d{2}\s*-\s*\d{1,2}:\d{2}:\d{2}$/;
 // dispatched duty length): OT = max(0, min(Actual Working Hrs, 8:30) - 6:00).
 // Religion "NO-IS" (and everyone outside the period) is unaffected and keeps
 // the standard dispatch-driven rules (see runAnalysis).
-const RAMADAN_NORMAL_MIN = 6*60;      // 6:00 — normal/actual working hours for IS staff during Ramadan
-const RAMADAN_MAX_MIN = 8*60+30;      // 8:30 — maximum PAYABLE working hours (incl. OT); anything actual beyond this is excluded
+const RAMADAN_NORMAL_MIN = RULES.ramadanIsDutyMin;      // 6:00 — normal/actual working hours for IS staff during Ramadan
+const RAMADAN_MAX_MIN = RULES.ramadanMaxPayableMin;      // 8:30 — maximum PAYABLE working hours (incl. OT); anything actual beyond this is excluded
 const RAMADAN_STORAGE_KEY_START = 'otValidator.ramadanStart';
 const RAMADAN_STORAGE_KEY_END = 'otValidator.ramadanEnd';
 
@@ -4433,6 +4508,137 @@ async function bvgBackfill(fileList) {
   bvgRun();
 }
 
+// ---- Calculation self-test: known cases with the outcome they must produce -----------------------------
+// Cases are plain data. Types: 'workmin' (worked minutes from an Actual punch), 'undertime' (one Under Time row)
+// and 'biometric' (attendance status per staff and day). Built-in starter cases live in #stBuiltin; your own cases
+// are kept in this browser (and can be exported / pasted back). Nothing here touches stored data.
+const ST_KEY = 'otats.selftest.cases';
+const stTs = s => { const t = String(s).trim(); return new Date(/^\d{4}-\d{2}-\d{2}$/.test(t) ? t + 'T00:00:00Z' : t.replace(' ', 'T') + (t.length <= 16 ? ':00' : '') + 'Z').getTime(); };   // wall-clock as UTC, like the rest of the app
+const stHM = s => { const m = String(s).match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+const stDay = ms => new Date(ms).toISOString().slice(0, 10);
+function stRunCase(c) {
+  const out = { pass: false, expected: c.expect, actual: null, error: '' };
+  try {
+    if (c.type === 'workmin') {
+      out.actual = { minutes: computeWorkingMinFromActual(c.actual, c.dispatched) };
+      out.pass = out.actual.minutes === c.expect.minutes;
+    } else if (c.type === 'undertime') {
+      const s0 = stHM(c.sch.start), e0 = stHM(c.sch.end);
+      const sch = { id: c.id || 'T1', name: '', position: '', line: '', religion: '', dateMs: bvDayKey(stTs(c.in || c.out || '2026-01-01 00:00')),
+        dutyStartMin: s0, dutyEndMin: e0 <= s0 ? e0 + 1440 : e0, fixedMin: c.sch.fixed, dispatched: '', source: 'selftest', note: '', reportUnderMin: null };
+      const per = c.hasBio === false ? null : {
+        firstEntryTs: c.in ? stTs(c.in) : null, lastExitTs: c.out ? stTs(c.out) : null, flagged: false, details: [], attDay: sch.dateMs, idKey: sch.id };
+      const row = utbComputeRow(sch, per, { coverMin: null, coverMax: null, multi: 1, names: new Map() });
+      out.actual = { kind: row.kind, late: row.lateMin, early: row.earlyMin, under: row.underMin, tags: row.tags.slice() };
+      const e = c.expect;
+      out.pass = (e.kind === undefined || e.kind === row.kind) && (e.late === undefined || e.late === row.lateMin) && (e.early === undefined || e.early === row.earlyMin)
+        && (e.under === undefined || e.under === row.underMin) && (e.tags === undefined || JSON.stringify([...e.tags].sort()) === JSON.stringify([...row.tags].sort()));
+    } else if (c.type === 'biometric') {
+      const rows = c.rows.map(r => [String(r[0]), '', bvIsoTs(stTs(r[1])), /^(entry|in\b|sign-?in)/i.test(r[2]) ? 'Sign-in' : 'Sign-out']);
+      const res = bvProcess(rows, { ts: 2, id: 0, name: 1, dir: 3, res: null, start: 0 }, 'ANY', { ...BV_DEFAULTS });
+      const got = res.results.map(r => ({ id: String(r.id), day: stDay(r.attDay), status: r.status }));
+      out.actual = got;
+      out.pass = c.expect.length === got.length && c.expect.every(x => got.some(g => g.id === String(x.id) && g.day === x.day && g.status === x.status));
+    } else if (c.type === 'rules') {
+      const d = c.date ? bvDayKey(stTs(c.date)) : null;
+      let got;
+      if (c.fn === 'normalDuty') got = rulesNormalDutyMin(c.position, d, c.line || '', c.bf || 0);
+      else if (c.fn === 'ramadan') got = rulesRamadanApplies(c.religion, d, c.range ? { start: bvDayKey(stTs(c.range.start)), end: bvDayKey(stTs(c.range.end)) } : null);
+      else if (c.fn === 'required') { const q = rulesRequiredDuty(c.base, !!c.ramadan, !!c.bf); got = q.req; }
+      else if (c.fn === 'override') got = utIsOverrideDispatch(c.text);
+      else throw new Error('Unknown rules function "' + c.fn + '"');
+      out.actual = got; out.pass = got === c.expect;
+    } else if (c.type === 'fatigueRef') {
+      const comp = frCompile(Object.assign({}, FR_DEFAULTS));
+      const rf = frRefOf(c.position, comp, c.line || '', c.date ? bvDayKey(stTs(c.date)) : undefined);
+      out.actual = rf ? { total: rf.totalMin, brk: rf.breakMin, hand: rf.handMin } : null;
+      out.pass = JSON.stringify(out.actual) === JSON.stringify(c.expect);
+    } else if (c.type === 'safix') {
+      // the saved-history cap for Station Agent days: rest-day call-ins (override codes) must be left alone
+      const rec = { minutes: c.minutes, rule: c.rule || 'As Recorded', position: c.position, dateVal: c.dateVal, line: c.line || '', dispatched: c.dispatched, sap: c.sap || 'T1' };
+      otHistorySaFix(rec);
+      out.actual = { minutes: rec.minutes }; out.pass = rec.minutes === c.expect.minutes;
+    } else if (c.type === 'consistency') {
+      const v = c.vals(); out.expected = 'all equal'; out.actual = v; out.pass = v.every(x => x === v[0]);
+    } else { out.error = 'Unknown case type "' + c.type + '"'; }
+  } catch (e) { out.error = e.message; }
+  return out;
+}
+function stAllCases() {
+  let builtin = [], custom = [], err = '';
+  try { builtin = JSON.parse(el('stBuiltin').textContent); } catch (e) { err = 'Built-in cases unreadable: ' + e.message; }
+  try { const t = el('stCustom').value.trim(); if (t) { custom = JSON.parse(t); if (!Array.isArray(custom)) throw new Error('must be a JSON list [ … ]'); } } catch (e) { err = 'Your cases are not valid JSON: ' + e.message; custom = []; }
+  builtin.forEach(c => { c._src = 'starter'; }); custom.forEach(c => { c._src = 'yours'; });
+  return { cases: builtin.concat(custom).concat(stConsistencyCases()), err };
+}
+// Built-in consistency checks: the same rule value must be identical wherever a tab reads it, so the tabs can never drift apart.
+function stConsistencyCases() {
+  const k = (name, vals) => ({ name, type: 'consistency', vals, _src: 'built-in' });
+  return [
+    k('Default duty hours (8:30) agree in Overtime and Under Time', () => [RULES.defaultDutyMin, FIXED_STANDARD_MIN, UT_MIN_DUTY_MIN]),
+    k('Ramadan (IS) normal hours agree in Overtime, Under Time and the Under Time adjustment', () => [RULES.ramadanIsDutyMin, RAMADAN_NORMAL_MIN, UT_MIN_DUTY_RAMADAN_IS_MIN, UTB_RAMADAN_IS_MIN]),
+    k('Breastfeeding reduction (1:00) agrees everywhere', () => [RULES.bfReductionMin, UTB_BF_REDUCTION_MIN, 510 - rulesRequiredDuty(510, false, true).req]),
+    k('Ramadan maximum payable hours', () => [RULES.ramadanMaxPayableMin, RAMADAN_MAX_MIN]),
+    k('Extended-dispatch threshold', () => [RULES.extendedThresholdMin, THRESHOLD_MIN]),
+    k('Minimum payable overtime', () => [RULES.minOtMin, MIN_OT_MIN]),
+    k('Implausible working hours limit and maximum OT working hours', () => [RULES.maxPlausibleWorkingMin, MAX_PLAUSIBLE_WORKING_MIN, RULES.maxOtWorkingMin === MAX_OT_WORKING_MIN ? RULES.maxPlausibleWorkingMin : -1]),
+    k('Maintenance (INM) positions are all in the shared position table', () => [Object.keys(INM_FIXED_MIN).every(x => POSITION_FIXED_MIN[x] === INM_FIXED_MIN[x]), true]),
+    k('OCC / Engineer positions are Maintenance positions', () => [RULES.occEngPositions.every(x => INM_FIXED_MIN[x] !== undefined), true]),
+    k('Position table: every fixed-hours value is between 4:00 and 12:00', () => [Object.values(POSITION_FIXED_MIN).every(v => v >= 240 && v <= 720), true]),
+  ];
+}
+// "Rules in force": the rule values every tab reads, plus the live settings that feed them.
+function stRenderRules() {
+  const t = m => minutesToTotalHHMM(m);
+  let ram = 'Not configured', bfN = 0, lr = 0;
+  try { const r = getRamadanRange(); if (r) ram = r.all.map(x => bvFmtDate(x.start) + ' – ' + bvFmtDate(x.end)).join('; '); } catch (e) { /* no config */ }
+  try { bfN = utbBfSet().size; } catch (e) { /* none */ }
+  try { lr = LINE_RULES.length; } catch (e) { /* none */ }
+  const rows = [
+    ['Normal working hours (position not in the table)', t(RULES.defaultDutyMin), 'RULES.defaultDutyMin'],
+    ['Ramadan, religion IS — normal working hours', t(RULES.ramadanIsDutyMin), 'RULES.ramadanIsDutyMin'],
+    ['Ramadan, religion IS — most payable working time', t(RULES.ramadanMaxPayableMin), 'RULES.ramadanMaxPayableMin'],
+    ['Breastfeeding staff — normal duty is shorter by', t(RULES.bfReductionMin), 'RULES.bfReductionMin'],
+    ['Extended dispatch — longer than', t(RULES.extendedThresholdMin), 'RULES.extendedThresholdMin'],
+    ['Minimum payable overtime', t(RULES.minOtMin), 'RULES.minOtMin'],
+    ['Working hours above this are a bad punch', t(RULES.maxPlausibleWorkingMin), 'RULES.maxPlausibleWorkingMin'],
+    ['Overtime never counts working hours above', t(RULES.maxOtWorkingMin), 'RULES.maxOtWorkingMin'],
+    ['Fatigue Risk — Maintenance positions: break', t(RULES.maintBreakMin) + ' (OCC / Engineers: ' + t(RULES.occEngBreakMin) + ')', 'RULES.maintBreakMin · occEngBreakMin'],
+    ['Fatigue Risk — OCC / Engineers: handover', t(RULES.occEngHandoverMin), 'RULES.occEngHandoverMin'],
+    ['Override codes in Dispatched (Under Time)', 'RD, RDOT…, OT / ROT codes', 'utIsOverrideDispatch'],
+    ['Ramadan dates in use (Overtime tab settings)', ram, 'live setting'],
+    ['Breastfeeding staff listed (Under Time tab)', String(bfN), 'live setting'],
+    ['Positions in the fixed-hours table', String(Object.keys(POSITION_FIXED_MIN).length) + (lr ? ' + ' + lr + ' line/date rule(s)' : ''), 'POSITION_FIXED_MIN · line rules'],
+  ];
+  el('stRulesBody').innerHTML = rows.map(r => `<tr><td>${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td class="bvl-dim"><code>${esc(r[2])}</code></td></tr>`).join('');
+}
+function stRender(results) {
+  const failed = results.filter(r => !r.res.pass);
+  el('stSummary').innerHTML = `<b style="color:${failed.length ? '#b91c1c' : '#166534'}">${results.length - failed.length} of ${results.length} cases passed</b>${failed.length ? ` — ${failed.length} need attention` : ' — all calculations match the expected results.'}`;
+  el('stBody').innerHTML = results.map(r => `<tr class="${r.res.pass ? '' : 'st-fail'}"><td>${r.res.pass ? '✔' : '✘'}</td><td>${esc(r.c._src)}</td><td>${esc(r.c.type)}</td><td>${esc(r.c.name || '')}</td>
+    <td><code>${esc(JSON.stringify(r.res.expected))}</code></td><td><code>${esc(r.res.error ? 'ERROR: ' + r.res.error : JSON.stringify(r.res.actual))}</code></td></tr>`).join('');
+}
+function stRunAll() {
+  try { stRenderRules(); } catch (e) { /* display only */ }
+  const { cases, err } = stAllCases();
+  el('stMsg').textContent = err; el('stMsg').className = 'bvh-msg' + (err ? ' error' : '');
+  stRender(cases.map(c => ({ c, res: stRunCase(c) })));
+}
+function stExport() {
+  const { cases } = stAllCases();
+  const keep = cases.filter(c => c.type !== 'consistency').map(c => { const o = { ...c }; delete o._src; return o; });
+  bvDownload(new Blob([JSON.stringify(keep, null, 1)], { type: 'application/json' }), 'calculation_test_cases.json');
+}
+function stInit() {
+  if (!el('stCard')) return;
+  try { el('stCustom').value = localStorage.getItem(ST_KEY) || ''; } catch (e) { /* storage unavailable */ }
+  el('stCustom').addEventListener('input', () => { try { localStorage.setItem(ST_KEY, el('stCustom').value); } catch (e) { /* ignore */ } });
+  el('stRun').addEventListener('click', stRunAll);
+  el('stExport').addEventListener('click', stExport);
+  try { el('stCount').textContent = stAllCases().cases.length + ' cases'; } catch (e) { /* ignore */ }
+  try { stRenderRules(); } catch (e) { /* ignore */ }
+}
+
 function bvgInit() {
   if (!el('bvgCard')) return;
   // the card remembers the limits you set in this browser
@@ -4489,6 +4695,7 @@ function bvhInit() {
   });
   bvlInit();
   bvgInit();
+  stInit();
   bvhRefreshCard();
 }
 
@@ -4931,7 +5138,7 @@ function runAnalysis() {
       // shifts are already short, so there's no single absolute cutoff that
       // works for all of them). No extension in Dispatch means no Ramadan OT,
       // regardless of what Actual shows.
-      const ramadanActive = isReligionIS(religion) && isDateInRamadan(block.dateVal, ramadanRange);
+      const ramadanActive = rulesRamadanApplies(religion, parseRosterDate(block.dateVal), ramadanRange);
       const plannedDurMin = parseDispatchedDuration(planned);
       // Ramadan (IS): standard working day is 6:00. Any actual working time beyond
       // 6:00 is an extension, up to 8:30 total per day — independent of whether
@@ -4998,7 +5205,7 @@ function runAnalysis() {
         // treated as extension duty (paid as "Extended Duty") ONLY when the dispatched duty is longer than the
         // position's normal (fixed) working hours. Like Rule 1, the extension is what is worked beyond the
         // fixed hours — capped at the dispatched duration. A duty not longer than the fixed hours is no extension.
-        const wrFixedMin = Math.max(0, getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4)) - bfRed);
+        const wrFixedMin = rulesNormalDutyMin(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4), bfRed);
         const wrExtensionDuty = !hasRD && planned === 'WR' && dispatchedDurMin !== null && dispatchedDurMin > wrFixedMin;
         if (!hasRD && !wrExtensionDuty) {
           reasonSkip = 'No RD/RDOT/OT code in Dispatched';
@@ -5055,7 +5262,7 @@ function runAnalysis() {
           reasonSkip = implausibleWorking ? 'Working Hrs > 14:00 — treated as invalid biometric' : 'Working Hrs unavailable (N/A)';
         } else {
           const cappedWorking = Math.min(workingMin, dispatchedDurMin);
-          let calc = Math.max(0, cappedWorking - Math.max(0, getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4)) - bfRed));
+          let calc = Math.max(0, cappedWorking - rulesNormalDutyMin(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4), bfRed));
           if (calc < MIN_OT_MIN) calc = 0;
           correctedMin = calc;
           ruleApplied = 'Extended dispatch';
@@ -5100,7 +5307,7 @@ function runAnalysis() {
         // visible trace of why. Now anything reasonSkip was set for shows
         // up here, tagged with which rule it would have applied under.
         const ruleContext = eidActive ? holidayLabel
-          : isWrOverrideCase ? ((planned === 'WR' && !hasRD && dispatchedDurMin !== null && dispatchedDurMin > Math.max(0, getFixedMinutesForPosition(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4)) - bfRed)) ? 'Extended dispatch' : 'WR override')
+          : isWrOverrideCase ? ((planned === 'WR' && !hasRD && dispatchedDurMin !== null && dispatchedDurMin > rulesNormalDutyMin(position, rosterDateToMs(block.dateVal), getVal(ws, r, 4), bfRed)) ? 'Extended dispatch' : 'WR override')
           : ramadanExtended ? 'Ramadan (IS)'
           : 'Extended dispatch';
         skipRec = { sap, name, position, date: block.dateVal, reason: reasonSkip, rule: ruleContext };
@@ -6606,7 +6813,7 @@ function isUtAllocationExcluded(alloc) {
 //  2) the scheduled duty (Dispatched start -> end, else Planned start -> end) is shorter than the fixed working hours of that
 //     position (the required duty duration used by Under Time). The same adjustments as the requirement apply: IS staff on a
 //     configured Ramadan date use 6:00, and breastfeeding staff (IDs entered in the Under Time tab) use 1:00 less (7:30).
-const UT_MIN_DUTY_MIN = 8 * 60 + 30, UT_MIN_DUTY_RAMADAN_IS_MIN = 6 * 60;   // 8:30 is only a fallback when no fixed hours are known
+const UT_MIN_DUTY_MIN = RULES.defaultDutyMin, UT_MIN_DUTY_RAMADAN_IS_MIN = RULES.ramadanIsDutyMin;   // 8:30 is only a fallback when no fixed hours are known
 function utIsOverrideDispatch(text) {
   if (typeof text !== 'string' || !text.trim()) return false;
   if (dispatchHasOtCode(text)) return true;                                  // OT, ROT, EOT, OT3A2 ... (existing OT-code reader)
@@ -6618,10 +6825,10 @@ function utMinDutyMinutes(religion, dateMs, id, baseFixedMin) {
   let thr = base;
   try {
     const range = getRamadanRange();
-    if (range && dateMs !== null && dateMs !== undefined && dcInAny(dateMs, range) && isReligionIS(String(religion || ''))) thr = Math.min(thr, UT_MIN_DUTY_RAMADAN_IS_MIN);
+    if (rulesRamadanApplies(religion, dateMs, range)) thr = Math.min(thr, UT_MIN_DUTY_RAMADAN_IS_MIN);
   } catch (e) { /* Ramadan not configured */ }
   try {
-    if (id !== undefined && id !== null && utbBfSet().has(String(normalizeEmployeeKey(id)))) thr = Math.min(thr, Math.max(0, base - 60));
+    if (rulesIsBreastfeeding(id)) thr = Math.min(thr, Math.max(0, base - RULES.bfReductionMin));
   } catch (e) { /* breastfeeding list unavailable */ }
   return thr;
 }
@@ -7127,7 +7334,7 @@ function otHistorySaFix(r) {
     if (ruleLbl2 !== 'Extended Duty') {
       // SA / Station Agent only (the position whose hours changed): an 'As Recorded' day with an ordinary duty is
       // capped like a fresh run would, but rest-day call-ins (RD / RDOT / ROT / OT codes) are left alone.
-      if (ruleLbl2 !== 'As Recorded' || /(^|[^A-Z])(RD|RDOT|ROT|OT)([^A-Z0-9]|$)/i.test(String(r.dispatched || ''))) return;
+      if (ruleLbl2 !== 'As Recorded' || utIsOverrideDispatch(String(r.dispatched || ''))) return;   // same override-code detection as the Under Time tab
     }
     const key = resolvePositionKey(r.position);
     if (!POSITION_FIXED_HISTORY[key]) return;
@@ -7135,7 +7342,7 @@ function otHistorySaFix(r) {
     if (ms === null && typeof r.empDateKey === 'string') { const t = Number(r.empDateKey.split('||')[1]); if (isFinite(t)) ms = t; }
     if (ms === null) return;
     let bfId = r.sap; if ((bfId === undefined || bfId === null || bfId === '') && typeof r.empDateKey === 'string') bfId = r.empDateKey.split('||')[0];
-    const fixed = Math.max(0, getFixedMinutesForPosition(r.position, ms, r.line) - otBfReductionMin(bfId));
+    const fixed = rulesNormalDutyMin(r.position, ms, r.line, otBfReductionMin(bfId));
     let d = parseDispatchedDuration(r.dispatched);
     if ((d === null || d === undefined || !isFinite(d)) && typeof r.dispatched === 'string') {
       // saved history may hold the duty as "CODE · 05:00 - 15:30" or "CODE 05:00 - 15:30" (line break replaced)
@@ -9251,7 +9458,7 @@ function utbBuildLiveSchedule() {
 // 2) Breastfeeding: staff IDs typed into the Under Time tab are required 1:00 less than normal (7:30 instead of 8:30).
 // Both are re-applied from the untouched original requirement (baseFixedMin), so they can be changed after the report
 // is generated and are safe to run any number of times. When both apply, the lower requirement wins.
-const UTB_RAMADAN_IS_MIN = 6 * 60, UTB_BF_REDUCTION_MIN = 60, UTB_BF_KEY = 'otValidator.utbBreastfeedingIds';
+const UTB_RAMADAN_IS_MIN = RULES.ramadanIsDutyMin, UTB_BF_REDUCTION_MIN = RULES.bfReductionMin, UTB_BF_KEY = 'otValidator.utbBreastfeedingIds';
 function utbBfSet() {
   const set = new Set(); const box = el('utbBfIds');
   String(box ? box.value : '').split(/[\s,;]+/).forEach(t => { const k = normalizeEmployeeKey(t); if (k) set.add(String(k)); });
@@ -9271,13 +9478,13 @@ function utbApplyAdjustments() {
     const base = r.baseFixedMin;
     r.fixedMin = base;
     if (base === null || base === undefined) return;
-    let req = base; const why = [];
-    if (range && dcInAny(r.dateMs, range) && isReligionIS(r.religion || rel.get(String(r.id)))) {
-      if (UTB_RAMADAN_IS_MIN < req) { req = UTB_RAMADAN_IS_MIN; why.push('Ramadan — IS staff work ' + minutesToTotalHHMM(UTB_RAMADAN_IS_MIN)); nRam++; }
-    }
-    if (bf.has(String(normalizeEmployeeKey(r.id)))) {
-      const b = Math.max(0, base - UTB_BF_REDUCTION_MIN);
-      if (b < req) { req = b; why.length = 0; why.push('breastfeeding hours — ' + minutesToTotalHHMM(b) + ' instead of ' + minutesToTotalHHMM(base)); }
+    const ramOn = rulesRamadanApplies(r.religion || rel.get(String(r.id)), r.dateMs, range);
+    const bfOn = bf.has(String(normalizeEmployeeKey(r.id)));
+    const rq = rulesRequiredDuty(base, ramOn, bfOn);
+    let req = rq.req; const why = [];
+    if (rq.ramReduced) { why.push('Ramadan — IS staff work ' + minutesToTotalHHMM(UTB_RAMADAN_IS_MIN)); nRam++; }
+    if (bfOn) {
+      if (rq.bfLower) { why.length = 0; why.push('breastfeeding hours — ' + minutesToTotalHHMM(rq.bfMin) + ' instead of ' + minutesToTotalHHMM(base)); }
       nBf++; bfSeen.add(String(r.id));
     }
     if (req === base) return;
@@ -10584,7 +10791,9 @@ function frRefOf0(position, comp) {
   // not in the shift-timing table: a department-mapping row (INM / Maintenance / generic) may carry its own working hours
   const p = (typeof normalizePosition === 'function') ? normalizePosition(position) : String(position || '').trim().toUpperCase();
   for (const d of comp.dept) if (d.ref && (d.m(p) || d.m(raw))) return d.ref;
-  return null;
+  // still nothing: a Maintenance position takes its hours from the shared position table (same hours the other tabs use)
+  const dl = frDeptFromMap(position, comp);
+  return rulesMaintenanceHours(position, dl !== 'Unassigned' ? dl : null);
 }
 function frDeptOf(position, comp) {
   const rf = frRefOf(position, comp); if (rf) return rf.dept;

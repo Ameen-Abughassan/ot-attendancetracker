@@ -1558,7 +1558,7 @@ header{padding-left:28px !important;padding-right:28px !important;}
       <button class="quick-tile" type="button" data-goto="tabBiometric"><span class="quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg></span><span><b>Biometric Validation</b><small>Attendance punches &amp; verification</small></span></button>
       <button class="quick-tile" type="button" data-goto="tabClaim"><span class="quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></span><span><b>OT Claim Validation</b><small>Check claims against validated OT</small></span></button>
       <button class="quick-tile" type="button" data-goto="tabUndertime"><span class="quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="9 16 11 18 15 14"/></svg></span><span><b>Under Time Report</b><small>Attendance shortfall tracking</small></span></button>
-      <button class="quick-tile" type="button" data-goto="tabPayslip"><span class="quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg></span><span><b>Pay Slip Generator</b><small>Reports &amp; pay slip export</small></span></button>
+      <button class="quick-tile" type="button" data-goto="tabPayslip"><span class="quick-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg></span><span><b>OT Accrual Statement</b><small>Reports &amp; statement export</small></span></button>
     </div>
   </section>
 
@@ -1593,7 +1593,7 @@ header{padding-left:28px !important;padding-right:28px !important;}
     </button>
     <button class="app-tab" id="tabPayslip" data-tab="payslip" type="button" role="tab" aria-selected="false" aria-controls="payslipPanel">
       <span class="tab-ico-wrap" aria-hidden="true"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg></span>
-      <span class="tab-label">Payslips</span>
+      <span class="tab-label">OT Accrual Statement</span>
     </button>
     <button class="app-tab" id="tabDeduction" data-tab="deduction" type="button" role="tab" aria-selected="false" aria-controls="dedPanel">
       <span class="tab-ico-wrap" aria-hidden="true"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="8" y1="12" x2="16" y2="12"></line></svg></span>
@@ -1660,7 +1660,7 @@ header{padding-left:28px !important;padding-right:28px !important;}
 </section>
 
   <section class="tab-panel" id="validatorPanel" role="tabpanel" aria-labelledby="tabValidator">
-  <div id="maintBanner" hidden style="margin:0 0 14px;padding:12px 16px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;font-size:13px;line-height:1.5"><b>Maintenance overtime verification.</b> Upload and verify the Maintenance roster here. Batches saved from this view go to their own Maintenance history &mdash; they do <b>not</b> appear in the Overview, Claim Validation or Payslips, and Operations history never mixes into this list.</div>
+  <div id="maintBanner" hidden style="margin:0 0 14px;padding:12px 16px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;font-size:13px;line-height:1.5"><b>Maintenance overtime verification.</b> Upload and verify the Maintenance roster here. Batches saved from this view go to their own Maintenance history &mdash; they do <b>not</b> appear in the Overview, Claim Validation or OT Accrual Statement, and Operations history never mixes into this list.</div>
   <div id="maintHistCard" hidden style="margin:0 0 16px;padding:14px 16px;border-radius:10px;border:1px solid #e2e8f0;background:#fff">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap"><h3 style="margin:0;font-size:14px">Saved Maintenance OT batches</h3><span id="maintHistMeta" style="font-size:12px;color:#64748b"></span></div>
     <div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
@@ -1903,7 +1903,7 @@ header{padding-left:28px !important;padding-right:28px !important;}
     <div class="payslip-intro">
       <div>
         <div class="eyebrow" style="color:#2563eb;margin-bottom:7px">Payroll · Validated Overtime</div>
-        <h2>Pay Slip Generator</h2>
+        <h2>OT Accrual Statement</h2>
         <p>Generate a clean PDF overtime payment statement using the final corrected and payable OT from the validated roster. No separate OT calculation is performed here — the validator remains the single source of truth.</p>
       </div>
       <div class="pdf-mark">PDF</div>
@@ -1953,7 +1953,7 @@ header{padding-left:28px !important;padding-right:28px !important;}
         </div>
       </div>
       <div class="payslip-actions" style="grid-column:1/-1">
-        <button class="btn-secondary" id="previewPdfBtn" disabled>👁 Preview Pay Slip</button>
+        <button class="btn-secondary" id="previewPdfBtn" disabled>👁 Preview Accrual Statement</button>
         <button class="btn-primary" id="generatePdfBtn" disabled>▣ Generate Employee PDF</button>
         <button class="btn-secondary" id="generateAllPdfBtn" disabled>▣ Generate All Paid OT PDF</button>
         <button class="btn-secondary" id="generateAllZipBtn" disabled>⇩ Download All (Separate PDFs, ZIP)</button>
@@ -6347,7 +6347,7 @@ function payslipFilename(e) {
   const lineAndPosition = [e.line, positionValue].filter(Boolean).join('-');
   const safeLinePos = String(lineAndPosition || '').replace(/[^a-z0-9-]+/gi,'_').replace(/^_|_$/g,'');
   const parts = [e.sap ? String(e.sap).trim() : null, safeName, safeLinePos || null].filter(Boolean);
-  return `OT_Pay_Slip_${parts.join('_')}.pdf`;
+  return `OT_Accrual_Statement_${parts.join('_')}.pdf`;
 }
 
 function generateEmployeePDF() {
@@ -6361,7 +6361,7 @@ function renderEmployeePage(doc, e) {
   doc.setFillColor(37,99,235); doc.rect(0,0,pageW,8,'F');
   doc.setTextColor(23,43,77); doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.text('FLOW Consortium — Riyadh Metro',18,24);
   doc.setFontSize(11); doc.setTextColor(37,99,235);
-  doc.text('OVERTIME PAYMENT STATEMENT',18,32);
+  doc.text('OT ACCRUAL STATEMENT',18,32);
   const periodText = payPeriodLabel() || '';
   const periodMatch = periodText.match(/(\d{2}-\d{2}-\d{4})\s*→\s*(\d{2}-\d{2}-\d{4})/);
   if (periodMatch) {
@@ -6430,7 +6430,7 @@ function generateAllPayrollPDF() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit:'mm', format:'a4' });
   filteredPayrollEmployees.forEach((e,i)=>{ if(i>0) doc.addPage(); renderEmployeePage(doc,e); });
-  doc.save('OT_Pay_Slips_All_Employees.pdf');
+  doc.save('OT_Accrual_Statements_All_Employees.pdf');
 }
 
 async function generateAllPayrollZip() {
@@ -6452,10 +6452,10 @@ async function generateAllPayrollZip() {
     const blob = await zip.generateAsync({ type: 'blob' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'OT_Pay_Slips_All_Employees.zip';
+    a.href = url; a.download = 'OT_Accrual_Statements_All_Employees.zip';
     document.body.appendChild(a); a.click(); a.remove();
     URL.revokeObjectURL(url);
-    setStatus(`Downloaded ${filteredPayrollEmployees.length} pay slips as ZIP.`, 'success');
+    setStatus(`Downloaded ${filteredPayrollEmployees.length} OT accrual statements as ZIP.`, 'success');
   } catch (err) {
     console.error(err);
     setStatus('Failed to build ZIP: ' + err.message, 'error');
@@ -7503,7 +7503,7 @@ el('saveHistoryBtn').addEventListener('click', async () => {
     };
     await idbSaveBatch(batchMeta, records);
     await refreshOtHistoryCache();
-    if (OT_DEPT === 'maint') setStatus(`Saved "${batchMeta.label.replace(/^\[Maintenance\]\s*/, '')}" to Maintenance OT History (${records.length} records) -- kept separate from Operations (not shown in Overview, Claims or Payslips).` + (typeof OT_CLOUD_NOTE === 'function' ? OT_CLOUD_NOTE() : ''), 'ok');
+    if (OT_DEPT === 'maint') setStatus(`Saved "${batchMeta.label.replace(/^\[Maintenance\]\s*/, '')}" to Maintenance OT History (${records.length} records) -- kept separate from Operations (not shown in Overview, Claims or OT Accrual Statement).` + (typeof OT_CLOUD_NOTE === 'function' ? OT_CLOUD_NOTE() : ''), 'ok');
     else setStatus(`Saved "${batchMeta.label}" to OT History (${records.length} records) — now available for Claim Validation.` + (typeof OT_CLOUD_NOTE === 'function' ? OT_CLOUD_NOTE() : ''), 'ok');
   } catch (err) {
     console.error(err);
@@ -12287,7 +12287,7 @@ const SB = (function () {
     if (box) {
       box.hidden = !(on && (older + upd));
       const t = box.querySelector('[data-sb-def-text]');
-      if (t) t.textContent = `${older ? `${older} older batch${older === 1 ? '' : 'es'} not downloaded in this browser yet. Payslips, claims and biometric look-ups for those months stay empty until you download them.` : ''}${upd ? ` ${upd} batch${upd === 1 ? ' has' : 'es have'} an update available in the cloud.` : ''}`.trim();
+      if (t) t.textContent = `${older ? `${older} older batch${older === 1 ? '' : 'es'} not downloaded in this browser yet. OT Accrual Statement, claims and biometric look-ups for those months stay empty until you download them.` : ''}${upd ? ` ${upd} batch${upd === 1 ? ' has' : 'es have'} an update available in the cloud.` : ''}`.trim();
       const st = box.querySelector('[data-sb-def-status]'); if (st) st.textContent = extra || '';
     }
     const info = document.getElementById('sbStatusInfo');
@@ -14040,8 +14040,10 @@ window.SB = SB;   // a top-level const is not a window property; the sign-in lay
     doc.setDrawColor(224, 231, 239); doc.line(18, 37, W - 18, 37);
     doc.setTextColor(100, 116, 139); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text('EMPLOYEE INFORMATION', 18, 47);
     doc.setTextColor(23, 43, 77); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
-    doc.text('Name: ' + pdfSafeText(e.name || '—'), 18, 56); doc.text('SAP ID: ' + pdfSafeText(String(e.id)), 18, 63); doc.text('Position: ' + pdfSafeText(e.position || '—'), 18, 70);
-    doc.text('Line: ' + pdfSafeText(e.line || '—'), 110, 56); doc.text('Period: ' + pdfSafeText(period()), 110, 63); doc.text('Under Time Days: ' + e.rows.length, 110, 70);
+    const rLines = ['Line: ' + pdfSafeText(e.line || '—'), 'Period: ' + pdfSafeText(period()), 'Under Time Days: ' + e.rows.length];
+    const rX = W - 18 - Math.max(...rLines.map(t => doc.getTextWidth(t)));   // right block sits flush with the right margin
+    { const nm = 'Name: ' + pdfSafeText(e.name || '—'); let fs = 11; doc.setFontSize(fs); while (fs > 7 && doc.getTextWidth(nm) > rX - 18 - 4) { fs -= 0.5; doc.setFontSize(fs); } doc.text(nm, 18, 56); doc.setFontSize(11); } doc.text('SAP ID: ' + pdfSafeText(String(e.id)), 18, 63); doc.text('Position: ' + pdfSafeText(e.position || '—'), 18, 70);
+    doc.text(rLines[0], rX, 56); doc.text(rLines[1], rX, 63); doc.text(rLines[2], rX, 70);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.text('UNDER TIME DETAILS', 18, 82);
     doc.autoTable({ startY: 87, head: [['Date', 'Scheduled', 'Punch-in', 'Punch-out', 'Required', 'Actual', 'Under Time']],
       body: e.rows.map(x => [utbFmtDate(x.dateMs), sched(x), x.entryTs != null ? utbPunchClock(x.entryTs, x.dateMs) : '—', x.exitTs != null ? utbPunchClock(x.exitTs, x.dateMs) : '—', x.fixedMin != null ? fmt(x.fixedMin) : '—', x.actualMin != null ? fmt(x.actualMin) : '—', fmt(x.underMin)]),
@@ -14053,8 +14055,7 @@ window.SB = SB;   // a top-level const is not a window property; the sign-in lay
     doc.setTextColor(154, 52, 18); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('TOTAL UNDER TIME', 26, y + 9); doc.setFontSize(16); doc.text(fmt(e.totalMin), W - 26, y + 15, { align: 'right' });
     if (r) { doc.setFontSize(10); doc.text('DEDUCTION AMOUNT (SAR ' + money(r) + ' / hour)', 26, y + 26); doc.setFontSize(14); doc.text('SAR ' + money(e.totalMin / 60 * r), W - 26, y + 28, { align: 'right' }); }
     doc.setTextColor(100, 116, 139); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.text(noteLines, 18, y + boxH + 8);
-    doc.setDrawColor(224, 231, 239); doc.line(18, 272, 90, 272); doc.setTextColor(23, 43, 77); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text('Resource Planning Team', 18, 278);
-    try { const h = 12.5, w = h * RP_LOGO_ASPECT; doc.addImage(RP_LOGO_B64, 'PNG', W - 26 - w, 273.5, w, h); } catch (err) { /* logo optional */ }
+    doc.setDrawColor(224, 231, 239); doc.line(18, 272, 78, 272); doc.line(W - 78, 272, W - 18, 272); doc.setTextColor(23, 43, 77); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text('HR-Department', 18, 278); doc.text('HR-Payroll Team', W - 18, 278, { align: 'right' });
     doc.setTextColor(148, 163, 184); doc.setFontSize(7.5); doc.text('Generated: ' + new Date().toLocaleString(), 18, 286);
   }
   const newDoc = () => new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });

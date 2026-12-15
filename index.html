@@ -6374,21 +6374,24 @@ function renderEmployeePage(doc, e) {
   doc.setTextColor(100,116,139); doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text('EMPLOYEE INFORMATION',18,47);
   doc.setTextColor(23,43,77); doc.setFont('helvetica','bold'); doc.setFontSize(11);
   if (doc.setCharSpace) doc.setCharSpace(0);
-  doc.text(`Name: ${e.name}`,18,56,{charSpace:0});
+  if (doc.setCharSpace) doc.setCharSpace(0);
+  if (doc.internal && typeof doc.internal.write === 'function') {
+    doc.internal.write('0 Tc');
+  }
+  // Right-hand block sits flush with the right margin; the long Payroll Period wraps inside it instead of running off the page.
+  const rLines = [`Religion: ${e.religion || '—'}`];
+  const periodLines = doc.splitTextToSize(`Payroll Period: ${pdfSafeText(payPeriodLabel())}`, 88);
+  periodLines.forEach(t => rLines.push(t));
+  rLines.push(`Paid OT Entries: ${e.entries.length}`);
+  const rX = pageW - 18 - Math.max(...rLines.map(t => doc.getTextWidth(t)));
+  // Long staff names shrink just enough to stay clear of the right-hand block.
+  { const nm = `Name: ${e.name}`; let fs = 11; doc.setFontSize(fs); while (fs > 7 && doc.getTextWidth(nm) > rX - 18 - 4) { fs -= 0.5; doc.setFontSize(fs); } doc.text(nm,18,56,{charSpace:0}); doc.setFontSize(11); }
   if (doc.setCharSpace) doc.setCharSpace(0);
   doc.text(`SAP ID: ${e.sap || '—'}`,18,63,{charSpace:0});
   if (doc.setCharSpace) doc.setCharSpace(0);
   doc.text(`Position: ${e.position || '—'}`,18,70,{charSpace:0});
   if (doc.setCharSpace) doc.setCharSpace(0);
-  doc.text(`Religion: ${e.religion || '—'}`,110,56,{charSpace:0});
-  if (doc.setCharSpace) doc.setCharSpace(0);
-  if (doc.internal && typeof doc.internal.write === 'function') {
-    doc.internal.write('0 Tc');
-  }
-
-  doc.text(`Payroll Period: ${pdfSafeText(payPeriodLabel())}`,110,63,{charSpace:0});
-  if (doc.setCharSpace) doc.setCharSpace(0);
-  doc.text(`Paid OT Entries: ${e.entries.length}`,110,70,{charSpace:0});
+  { let yy = 56; const last = rLines.length - 1; rLines.forEach((t,i) => { if (i === 1) yy = 63; else if (i > 1) yy += (i === last ? 7 : 5.5); doc.text(t, rX, yy, {charSpace:0}); }); }
   doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(100,116,139); doc.text('PAID OVERTIME DETAILS',18,82);
   doc.autoTable({startY:87,head:[['Date','Rule','Religion','Position','Dispatched Duty','Paid OT']],body:e.entries.map(x=>[formatRosterDate(x.date),x.rule,x.religion||'—',x.position||'—',pdfSafeText(payDispatchedText(x.dispatched)),minutesToTotalHHMM(x.minutes)]),theme:'grid',styles:{font:'helvetica',fontSize:8.5,cellPadding:3,textColor:[45,55,72],lineColor:[226,232,240],lineWidth:.2},headStyles:{fillColor:[37,99,235],textColor:[255,255,255],fontStyle:'bold'},columnStyles:{4:{cellWidth:'auto'},5:{halign:'right',fontStyle:'bold',textColor:[22,101,52]}},alternateRowStyles:{fillColor:[248,250,252]}});
   let y=doc.lastAutoTable.finalY+12;

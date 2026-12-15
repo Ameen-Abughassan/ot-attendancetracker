@@ -12110,14 +12110,19 @@ const SB = (function () {
     punches.forEach(p => seen.set(p.id + '|' + p.ts + '|' + p.d, { staff_id: p.id, punched_at: toCloud(p.ts), direction: p.d, batch_id: id }));
     const rows = [...seen.values()];
     for (let i = 0; i < rows.length; i += SB_CONFIG.chunk) {
-      r = await client.from('biometric_punches').upsert(rows.slice(i, i + SB_CONFIG.chunk), { onConflict: 'staff_id,punched_at,direction' });
+      for (let a = 0; a < 4; a++) {            // a large upload is hundreds of requests: retry a failed one (idempotent upsert) instead of abandoning the whole file
+        r = await client.from('biometric_punches').upsert(rows.slice(i, i + SB_CONFIG.chunk), { onConflict: 'staff_id,punched_at,direction' });
+        if (!r.error) break;
+        await new Promise(res => setTimeout(res, 500 * Math.pow(2, a)));
+      }
       if (r.error) throw fail('Could not save punches', r.error);
       if (rows.length > SB_CONFIG.chunk) msg(`Uploading to cloud… ${Math.min(i + SB_CONFIG.chunk, rows.length).toLocaleString()} / ${rows.length.toLocaleString()}`);
     }
     const cnt = await client.from('biometric_punches').select('staff_id', { count: 'exact', head: true }).eq('batch_id', id);
     if (!cnt.error && typeof cnt.count === 'number' && cnt.count < rows.length) throw fail('Could not save punches', { message: `only ${cnt.count.toLocaleString()} of ${rows.length.toLocaleString()} punches reached the cloud` });
-    r = await client.from('biometric_batches').update({ punches: rows.length }).eq('id', id);
+    r = await client.from('biometric_batches').update({ punches: rows.length }).eq('id', id).select('id');
     if (r.error) throw fail('Could not finish the upload record', r.error);
+    if (!r.data || !r.data.length) throw fail('Could not finish the upload record', { message: 'the cloud did not change the upload record (no permission to update biometric_batches?)' });
   }
   async function localBatchPunches(id) {
     const db = await bvhOpen();
@@ -12382,7 +12387,7 @@ const SB = (function () {
 
       for (const [bid] of groups) {
         if (out.readOnlyOt) break;   // HR Advisor: view-only, never push local biometric batches to the cloud
-        if (cloud.has(bid) && pushedSet.has(bid)) continue;                                                  // confirmed complete in the cloud
+        if (cloud.has(bid) && pushedSet.has(bid) && bioReady(cloud.get(bid))) continue;                      // confirmed complete in the cloud (a row still at 0 punches is an unfinished upload: this device holds the full copy, so it finishes it below)
         if (!cloud.has(bid) && pushedSet.has(bid)) { await _origDelete(bid); pushedSet.delete(bid); removed++; continue; }   // removed from the cloud on another device
         // otherwise: new, restored from a backup, or an earlier upload that did not finish — (re)send it (idempotent upsert)
         const newId = isUuid(bid) ? bid : uuid();
@@ -12440,7 +12445,7 @@ const SB = (function () {
       savePushed(pushedSet);
       deferredUi();
       BVH.version++;
-      msg(`Cloud sync complete — ${pushed} upload${pushed === 1 ? '' : 's'} sent, ${pulled} downloaded${removed ? `, ${removed} removed (deleted on another device)` : ''}${smart && out.status.bio.some(r => r.state === 'older') ? `, ${out.status.bio.filter(r => r.state === 'older').length} older upload(s) left in the cloud` : ''}${repaired ? `, ${repaired} incomplete cop${repaired === 1 ? 'y' : 'ies'} completed` : ''}${uploading ? `, ${uploading} upload${uploading === 1 ? '' : 's'} still in progress on another device` : ''}. Last sync ${new Date().toLocaleTimeString()}.${problems.length ? ' Not complete yet: ' + problems.join('; ') + ' — press “Sync with cloud” again.' : ''}`, problems.length ? 'error' : 'ok');
+      msg(`Cloud sync complete — ${pushed} upload${pushed === 1 ? '' : 's'} sent, ${pulled} downloaded${removed ? `, ${removed} removed (deleted on another device)` : ''}${smart && out.status.bio.some(r => r.state === 'older') ? `, ${out.status.bio.filter(r => r.state === 'older').length} older upload(s) left in the cloud` : ''}${repaired ? `, ${repaired} incomplete cop${repaired === 1 ? 'y' : 'ies'} completed` : ''}${uploading ? `, ${uploading} upload${uploading === 1 ? '' : 's'} still in progress on another device (open the app on the device that saved them and press \u201cSync with cloud\u201d there to finish them)` : ''}. Last sync ${new Date().toLocaleTimeString()}.${problems.length ? ' Not complete yet: ' + problems.join('; ') + ' — press “Sync with cloud” again.' : ''}`, problems.length ? 'error' : 'ok');
       try { await bvhRefreshCard(); } catch (e) {}
       try { await utbRefreshInfo(); } catch (e) {}
     } catch (e) {

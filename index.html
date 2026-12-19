@@ -2710,7 +2710,7 @@ header{padding-left:28px !important;padding-right:28px !important;}
         <div class="bvl-field"><label for="bvgAuto" style="display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:12.5px;margin-top:22px" title="Elevated = 1.5 x and High = 2 x the overall discrepancy rate of the selected month"><input id="bvgAuto" type="checkbox" checked> Auto limits (1.5× / 2× overall rate)</label></div>
         <div class="bvl-field"><label for="bvgShort">Very short in/out up to (min)</label><input id="bvgShort" type="number" min="0" max="60" step="1" value="5" style="width:130px"></div>
         <div class="bvl-field"><label for="bvgDup" style="display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:12.5px;margin-top:22px"><input id="bvgDup" type="checkbox"> Count duplicate scans</label></div>
-        <div class="bvl-field bvl-btns"><button class="bvh-btn primary" id="bvgRefresh" type="button">Refresh</button><button class="bvh-btn" id="bvgExport" type="button" disabled>Export to Excel</button><button class="bvh-btn" id="bvgFill" type="button" title="Select the original biometric Excel files; the Gate (column G) is read from them and attached to the matching stored scans. Nothing else is changed.">Backfill gates from original files</button><input type="file" id="bvgFillInput" accept=".xlsx,.xls,.csv" multiple style="display:none"></div>
+        <div class="bvl-field bvl-btns"><button class="bvh-btn primary" id="bvgRefresh" type="button">Refresh</button><button class="bvh-btn" id="bvgExport" type="button" disabled>Export to Excel</button><button class="bvh-btn" id="bvgFill" type="button" title="Select the original biometric Excel files; the Gate (column G) is read from them and attached to the matching stored scans. Nothing else is changed.">Backfill gates from original files</button><input type="file" id="bvgFillInput" accept=".xlsx,.xls,.csv" multiple style="display:none"><button class="bvh-btn" id="bvgRegen" type="button" title="Select the original biometric Excel files; they are re-read with the current rules and the stored history is refreshed (existing scans are updated in place, scans left out earlier are added, no duplicates).">Regenerate all saved files</button><input type="file" id="bvgRegenInput" accept=".xlsx,.xls,.csv" multiple style="display:none"></div>
       </div>
       <div class="bvh-msg" id="bvgFillMsg" style="white-space:pre-line"></div>
       <div class="bvh-msg" id="bvgMsg"></div>
@@ -4445,7 +4445,8 @@ async function bvgExport() {
 }
 
 // ---- Backfill gates from the original report files (no re-upload, no change to the stored punches) ----
-async function bvgReadGateFile(file) {
+async function bvgReadGateFile(file, opts) {
+  const needGate = !(opts && opts.anyBio);
   const name = file.name || '';
   if (!/\.(xlsx|xls|csv)$/i.test(name)) return { skip: 'not an Excel / CSV file' };
   const buf = await file.arrayBuffer();
@@ -4453,18 +4454,21 @@ async function bvgReadGateFile(file) {
   let wb;
   if (/\.csv$/i.test(name)) { const text = bvDecodeText(buf); wb = XLSX.read(text, { type: 'string', raw: true, FS: bvSniffDelimiter(text) }); }
   else wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
-  const cands = []; let sawInOut = false;
+  const cands = []; let sawInOut = false; const why = [];
+  const colL = i => XLSX.utils.encode_col(i);
+  const peek = rows => { const r = (rows || []).find(x => (x || []).some(v => !bvIsBlank(v))) || []; return r.slice(0, 14).map((v, i) => colL(i) + '=' + (bvIsBlank(v) ? '(blank)' : '“' + String(v).slice(0, 18) + '”')).join(' | '); };
   for (const sn of wb.SheetNames) {
-    const ws = wb.Sheets[sn]; if (!ws || !ws['!ref']) continue;
+    const ws = wb.Sheets[sn]; if (!ws || !ws['!ref']) { why.push(`   sheet “${sn}”: empty`); continue; }
     const fr = bvFullRange(ws);
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, range: { s: fr.s, e: fr.e } });
     const mp = bvDetectMapping(rows);
-    if (!mp) continue;
-    if (mp.mode === 'inout') { sawInOut = true; continue; }
-    if (mp.gate === null || mp.gate === undefined) continue;
+    if (!mp) { why.push(`   sheet “${sn}” (${rows.length.toLocaleString()} rows): no Date / Staff ID / Direction header row found. First row seen: ${peek(rows)}`); continue; }
+    if (mp.mode === 'inout') { sawInOut = true; why.push(`   sheet “${sn}”: read as the attendance-report (In/Out) layout, which has no Gate column`); continue; }
+    if (needGate && (mp.gate === null || mp.gate === undefined)) { why.push(`   sheet “${sn}”: biometric columns found but no Gate column. Headers: ${peek([mp.headers])}`); continue; }
+    why.push(mp.gate === null || mp.gate === undefined ? `   sheet “${sn}” (${rows.length.toLocaleString()} rows): no Gate column (scans are still read)` : `   sheet “${sn}” (${rows.length.toLocaleString()} rows): Gate read from column ${colL(mp.gate)} (${mp.mode === 'header' ? 'by header' : 'by position'}), header row ${mp.headerRow === null ? '-' : mp.headerRow + 1}`);
     cands.push({ sn, rows, mapping: mp });
   }
-  if (!cands.length) return { skip: sawInOut ? 'attendance-report layout (no Gate column) — skipped' : 'no sheet with the biometric columns and a Gate column' };
+  if (!cands.length) return { skip: (sawInOut ? 'attendance-report layout (no Gate column) — skipped' : 'no sheet with the biometric columns and a Gate column') + '\n' + why.join('\n') };
   const sig = x => JSON.stringify([x.mode, x.ts, x.id, x.dir, x.gate]);
   const dc = c => c.rows.length - c.mapping.start;
   const base = cands.reduce((b, c) => dc(c) > dc(b) ? c : b, cands[0]);
@@ -4506,6 +4510,55 @@ async function bvgBackfill(fileList) {
   box.className = 'bvh-msg' + (okFiles ? ' ok' : ' warn');
   box.textContent = (okFiles ? `Done — gates added from ${okFiles} file${okFiles === 1 ? '' : 's'}. The stored punches were not changed.\n` : 'No gate data was added.\n') + lines.join('\n');
   BVG.cache.clear(); BVG.trendData = null; el('bvgTrend').innerHTML = ''; BVG.key = '';
+  bvgRun();
+}
+
+// ---- Regenerate all saved files: re-read the ORIGINAL report files with the current rules and refresh the stored history ----
+// Same processing as a normal upload. Stored scans are keyed by staff ID + time + direction, so existing scans are overwritten
+// in place (never doubled) and scans that earlier rules had left out are added. An older upload record of the same file name is
+// removed only when none of its scans are left (i.e. the new upload fully replaced it), so no data is lost and no extra record stays.
+async function bvgRegenerate(fileList) {
+  const files = Array.from(fileList || []); if (!files.length) return;
+  const box = el('bvgFillMsg');
+  const say = (txt, cls) => { box.className = 'bvh-msg' + (cls ? ' ' + cls : ''); box.textContent = txt; };
+  if (window.OTATS_ROLE && window.OTATS_ROLE.readOnly) { say('View-only access: this action is not available for your role.', 'error'); return; }
+  if (!BVH.available) { say('The browser history storage is not available here, so nothing can be regenerated.', 'error'); return; }
+  if (!confirm(`Regenerate from ${files.length} file${files.length === 1 ? '' : 's'}?\n\nEach file is re-read with the current rules. Stored scans are updated in place (not duplicated), scans that were left out before are added, and gate names are refreshed.\nIf cloud sync is on, the changes are sent to the cloud too.`)) return;
+  let S; try { S = bvReadSettings(); } catch (e) { S = { ...BV_DEFAULTS }; }
+  el('bvgRegen').disabled = true; el('bvgFill').disabled = true;
+  const lines = []; let okFiles = 0, addedAll = 0;
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      say(`Regenerating file ${i + 1} of ${files.length}: ${f.name} …` + (lines.length ? '\n' + lines.join('\n') : ''));
+      await new Promise(r => setTimeout(r, 30));
+      try {
+        const r = await bvgReadGateFile(f, { anyBio: true });
+        if (r.skip) { lines.push(`• ${f.name}: ${r.skip}`); continue; }
+        const oi = S.dateOrder === 'auto' ? bvDetectDateOrder(r.rows, r.mapping.ts, r.mapping.start) : { order: S.dateOrder };
+        const res = bvProcess(r.rows, r.mapping, oi.order, S);
+        if (!res.punches || !res.punches.length) { lines.push(`• ${f.name}: no usable scans found — skipped`); continue; }
+        const prevIds = (await bvhBatches()).filter(b => (b.file || '') === f.name).map(b => b.id);
+        const sv = await bvhSaveResult(res, f.name);
+        if (!sv || !sv.batchId) { lines.push(`• ${f.name}: no usable scans found — skipped`); continue; }
+        let gateNote = '';
+        try { await bvgSave(res, f.name, sv.batchId); } catch (ge) { console.warn(ge); gateNote = ' (gate data could not be saved)'; }
+        let removed = 0, kept = 0;
+        if (prevIds.length) {
+          for (const b of await bvhBatches()) {
+            if (!prevIds.includes(b.id) || b.id === sv.batchId) continue;
+            if (b.live === 0) { try { await bvhDeleteBatch(b.id); removed++; } catch (de) { console.warn(de); kept++; } } else kept++;
+          }
+        }
+        const rej = (res.recExc || []).filter(x => x.type !== 'Inconsistent Name').length;
+        okFiles++; addedAll += sv.added;
+        lines.push(`• ${f.name}: ${sv.total.toLocaleString()} scans read — ${sv.added.toLocaleString()} new, ${sv.refreshed.toLocaleString()} already stored and refreshed; ${rej.toLocaleString()} rejected row${rej === 1 ? '' : 's'}` + (removed ? `; ${removed} older upload record${removed === 1 ? '' : 's'} of this file replaced` : '') + (kept ? `; ${kept} older record${kept === 1 ? '' : 's'} kept (still hold scans that are not in this file or could not be removed)` : '') + gateNote);
+      } catch (e) { console.error(e); lines.push(`• ${f.name}: could not be processed — ${e.message}`); }
+    }
+  } finally { el('bvgRegen').disabled = false; el('bvgFill').disabled = false; }
+  say((okFiles ? `Done — ${okFiles} file${okFiles === 1 ? '' : 's'} regenerated, ${addedAll.toLocaleString()} scan${addedAll === 1 ? '' : 's'} added that were missing before.\nRe-run and re-save any OT / Night Shift month that was based on these dates.\n` : 'Nothing was regenerated.\n') + lines.join('\n'), okFiles ? 'ok' : 'warn');
+  BVG.cache.clear(); BVG.trendData = null; el('bvgTrend').innerHTML = ''; BVG.key = '';
+  try { bvhRefreshCard(); if (typeof analysis !== 'undefined' && analysis) otUpdateBvBanner(); } catch (e) { /* cosmetic */ }
   bvgRun();
 }
 
@@ -4676,6 +4729,8 @@ function bvgInit() {
   ['bvgChart', 'bvgTbody'].forEach(id => el(id).addEventListener('click', ev => { const t = ev.target.closest('[data-gate]'); if (t) bvgPickGate(t.getAttribute('data-gate')); }));
   el('bvgFill').addEventListener('click', () => el('bvgFillInput').click());
   el('bvgFillInput').addEventListener('change', ev => { const fl = Array.from(ev.target.files || []); ev.target.value = ''; bvgBackfill(fl); });
+  el('bvgRegen').addEventListener('click', () => el('bvgRegenInput').click());
+  el('bvgRegenInput').addEventListener('change', ev => { const fl = Array.from(ev.target.files || []); ev.target.value = ''; bvgRegenerate(fl); });
 }
 
 function bvhInit() {
@@ -8451,6 +8506,22 @@ function bvDetectMapping(rows) {
   // (by header, then by position)  3) In/Out report by position (A, B, D, F, H, I)
   return bvDetectInOutHeader(rows) || bvDetectMappingStd(rows) || bvDetectInOutPosition(rows);
 }
+// Finds the first column (left to right, skipping `exclude`) whose cells under the header are date+time values.
+function bvGuessTsCol(rows, start, exclude, maxCols) {
+  for (let c = 0; c < Math.min(maxCols, 40); c++) {
+    if (exclude.includes(c)) continue;
+    let n = 0, ok = 0;
+    for (let r = start; r < rows.length && n < 60; r++) {
+      const v = rows[r] ? rows[r][c] : null;
+      if (bvIsBlank(v)) continue;
+      n++;
+      const shaped = v instanceof Date || (typeof v === 'string' && v.indexOf(':') > -1) || (typeof v === 'number' && !Number.isInteger(v));
+      if (shaped && bvParseTs(v, 'ANY') !== null) ok++;
+    }
+    if (n >= 3 && ok / n >= 0.9) return c;
+  }
+  return null;
+}
 function bvDetectMappingStd(rows) {
   const limit = Math.min(rows.length, 15);
   for (let r = 0; r < limit; r++) {
@@ -8459,11 +8530,19 @@ function bvDetectMappingStd(rows) {
     row.forEach((v, c) => { const s = bvNormHeader(v); if (s) h[c] = s; });
     let ts = bvFindCol(h, BV_ALIASES.ts);
     if (ts === null) { for (const c in h) if (h[c].includes('date') && !h[c].includes('birth')) { ts = +c; break; } }
+    let tsGuessed = false;
+    if (ts === null) {
+      // No recognisable date header (e.g. the column is headed just "a"): if Staff ID and Direction headers are
+      // there, accept the column whose data underneath really is date+time values.
+      const id0 = bvFindCol(h, BV_ALIASES.id), dir0 = id0 === null ? null : bvFindCol(h, BV_ALIASES.dir, [id0]);
+      if (id0 !== null && dir0 !== null) { const g = bvGuessTsCol(rows, r + 1, [id0, dir0], Math.max(row.length, 12)); if (g !== null) { ts = g; tsGuessed = true; } }
+    }
     const id = bvFindCol(h, BV_ALIASES.id, [ts]);
     const dir = bvFindCol(h, BV_ALIASES.dir, [ts, id]);
     if (ts !== null && id !== null && dir !== null) {
       let name = bvFindCol(h, BV_ALIASES.name, [ts, id, dir]);
       const notes = [];
+      if (tsGuessed) notes.push(`No “Date and time” header found — column ${XLSX.utils.encode_col(ts)} (header “${bvCellText(row[ts]) || 'blank'}”) holds the date/time values and is used.`);
       if (name === null) {
         name = [ts, id, dir].includes(3) ? null : 3;
         notes.push(name === null ? 'No staff-name column found — names will be blank.' : 'No staff-name header found — using column D for names.');

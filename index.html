@@ -1428,6 +1428,12 @@ header{padding-left:28px !important;padding-right:28px !important;}
   .dc-slotlabel{padding-left:0;grid-column:1/-1;}
 }
 </style>
+<style>
+/* "Exclude employees with a total of N minutes or less": one tidy line */
+main .tab-panel label.excl-small{display:flex !important;flex-direction:row !important;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:8px;font-weight:500 !important;text-transform:none !important;cursor:pointer}
+main .tab-panel label.excl-small input[type=checkbox]{width:16px !important;height:16px !important;min-height:0 !important;flex:0 0 16px;margin:0;padding:0 !important;box-shadow:none}
+main .tab-panel label.excl-small input[type=number]{width:72px !important;height:32px !important;min-height:0 !important;flex:0 0 72px;padding:4px 8px !important;text-align:center}
+</style>
 </head>
 <body class="auth-locked">
 
@@ -2011,8 +2017,8 @@ header{padding-left:28px !important;padding-right:28px !important;}
       </div>
       <div class="control-field"><label for="dedRate">Hourly rate (SAR) <span style="font-weight:400;color:#64748b">(optional &mdash; adds a deduction amount)</span></label>
         <input type="number" id="dedRate" min="0" step="0.01" placeholder="Leave empty to show hours only">
-        <label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:12.5px;margin-top:6px"><input type="checkbox" id="dedInclReview"> Include days flagged &ldquo;Needs Review&rdquo;</label>
-        <label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:12.5px;margin-top:6px"><input type="checkbox" id="dedExclSmall"> Exclude employees with a total of <input type="number" id="dedSmallMin" value="30" min="1" step="1" style="width:64px;padding:3px 6px"> minutes or less</label></div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:12.5px;margin-top:6px"><input type="checkbox" id="dedInclReview"> Include days flagged &ldquo;Needs Review&rdquo;</label></div>
+        <div class="control-field" style="grid-column:1/-1"><label class="excl-small"><input type="checkbox" id="dedExclSmall"> Exclude employees with a total of <input type="number" id="dedSmallMin" value="30" min="1" step="1"> minutes or less</label></div>
       <div class="payslip-actions" style="grid-column:1/-1">
         <button class="btn-secondary" id="dedRefreshBtn">↻ Refresh from Under Time</button>
         <button class="btn-secondary" id="dedPreviewBtn" disabled>👁 Preview Statement</button>
@@ -2100,6 +2106,7 @@ header{padding-left:28px !important;padding-right:28px !important;}
             <option value="__all__">Show every record (incl. No Under Time)</option>
           </select>
         </div>
+        <div class="control-field" style="grid-column:1/-1"><label class="excl-small"><input type="checkbox" id="utExclSmall"> Exclude employees with a total of <input type="number" id="utSmallMin" value="30" min="1" step="1"> minutes or less</label></div>
       </div>
 
       <div class="payslip-table-card">
@@ -2168,6 +2175,7 @@ header{padding-left:28px !important;padding-right:28px !important;}
             <option value="clean">No issues</option>
           </select>
         </div>
+        <div class="control-field" style="grid-column:1/-1"><label class="excl-small"><input type="checkbox" id="utbExclSmall"> Exclude employees with a total of <input type="number" id="utbSmallMin" value="30" min="1" step="1"> minutes or less</label></div>
         <div class="control-field" style="grid-column:1/-1">
           <label for="utbBfIds">Breastfeeding staff IDs <span style="font-weight:400;color:#64748b">(required hours are reduced by 1:00, e.g. 7:30 instead of 8:30 &mdash; separate IDs with commas, spaces or new lines)</span></label>
           <input type="text" id="utbBfIds" placeholder="e.g. 1000152, 1000198" autocomplete="off">
@@ -7080,6 +7088,11 @@ function applyUtFiltersAndRender() {
     if (statusVal) return r.tags.includes(statusVal);
     return !r.tags.includes('No Under Time'); // default: flagged records only
   });
+  if (el('utExclSmall').checked) {
+    const min = Number(el('utSmallMin').value) || 30, totals = new Map();
+    utRecords.forEach(r => { if (r.tags.includes('Under Time')) totals.set(String(r.sap), (totals.get(String(r.sap)) || 0) + (r.underTimeMin || 0)); });
+    utFilteredRecords = utFilteredRecords.filter(r => (totals.get(String(r.sap)) || 0) > min);
+  }
 
   const lateCount = utFilteredRecords.filter(r => r.tags.includes('Late')).length;
   const earlyCount = utFilteredRecords.filter(r => r.tags.includes('Early Out')).length;
@@ -7127,6 +7140,8 @@ function applyUtFiltersAndRender() {
 el('utSearch').addEventListener('input', applyUtFiltersAndRender);
 el('utLineFilter').addEventListener('change', applyUtFiltersAndRender);
 el('utStatusFilter').addEventListener('change', applyUtFiltersAndRender);
+el('utExclSmall').addEventListener('change', applyUtFiltersAndRender);
+el('utSmallMin').addEventListener('input', applyUtFiltersAndRender);
 
 const utPosFilterBtn = el('utPositionFilterBtn'), utPosFilterPanel = el('utPositionFilterPanel');
 utPosFilterBtn.addEventListener('click', () => {
@@ -9825,9 +9840,16 @@ function utbTagClass(t) {
   return t === 'Late' ? 'late' : t === 'Early Out' ? 'early' : t === 'Under Time' ? 'under' : t === 'No Under Time' || t === 'Overtime Duty' ? 'ok'
     : t === 'Needs Review' ? 'rev' : t === 'No Schedule' ? 'nosch' : 'miss';
 }
+// Rows left after "Exclude employees with a total of N minutes or less" (total Under Time over the generated period).
+function utbKeptRows() {
+  if (!el('utbExclSmall').checked) return UTB.rows;
+  const min = Number(el('utbSmallMin').value) || 30, totals = new Map();
+  UTB.rows.forEach(r => { if (r.underMin > 0) totals.set(r.id, (totals.get(r.id) || 0) + r.underMin); });
+  return UTB.rows.filter(r => (totals.get(r.id) || 0) > min);
+}
 function utbApplyView() {
   const show = el('utbShow').value;
-  UTB.view = UTB.rows.filter(r => {
+  UTB.view = utbKeptRows().filter(r => {
     if (show === 'under') return r.tags.includes('Under Time');
     if (show === 'lateearly') return r.tags.includes('Late') || r.tags.includes('Early Out');
     if (show === 'missing') return r.kind === 'missing' || r.kind === 'incomplete';
@@ -9838,7 +9860,7 @@ function utbApplyView() {
 }
 function utbRenderAll() {
   utbApplyView();
-  const rows = UTB.rows;
+  const rows = utbKeptRows();
   const evald = rows.filter(r => r.underMin !== null);
   const under = rows.filter(r => r.underMin > 0);
   const totalUnder = under.reduce((n, r) => n + r.underMin, 0);
@@ -9937,6 +9959,7 @@ function utbReset() {
   ['utbStart', 'utbEnd', 'utbMonth', 'utbStaff'].forEach(i => el(i).value = '');
   el('utbScope').value = 'one'; el('utbLine').value = ''; utbToggleScope();
   el('utbShow').value = 'all';
+  el('utbExclSmall').checked = false; el('utbSmallMin').value = '30';
   UTB.rows = []; UTB.view = []; UTB.meta = null;
   el('utbResults').style.display = 'none'; el('utbBody').innerHTML = ''; el('utbExport').disabled = true;
   utbSetStatus('');
@@ -10034,6 +10057,8 @@ async function utbExport() {
   el('utbReset').addEventListener('click', utbReset);
   el('utbExport').addEventListener('click', utbExport);
   el('utbShow').addEventListener('change', () => { if (UTB.rows.length) utbRenderAll(); });
+  el('utbExclSmall').addEventListener('change', () => { if (UTB.rows.length) utbRenderAll(); });
+  el('utbSmallMin').addEventListener('input', () => { if (UTB.rows.length) utbRenderAll(); });
   el('utbCard').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); utbGenerate(); } });
   el('tabUndertime').addEventListener('click', utbRefreshInfo);
   el('utFileInput').addEventListener('change', () => { utbWatchWorkbook(); setTimeout(utbRefreshInfo, 400); });

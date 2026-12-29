@@ -6064,7 +6064,7 @@ function buildPayrollData() {
       // pay slip can't show a rule the validator didn't actually apply.
       const rule = normalizeRuleLabel(info?.rule);
 
-      emp.entries.push({ date: block.dateVal, rule, religion, position, minutes, recorded, planned, dispatched, actual, working });
+      emp.entries.push({ date: block.dateVal, rule, religion, position, minutes, recorded, planned, dispatched, actual: payActualRaw(info, actual), working });
       if (position) emp.positions.add(String(position).trim());
       emp.totalMin += minutes;
     });
@@ -6112,7 +6112,7 @@ function buildPayrollDataForBatch(batchId) {
     if (!emp.position && rec.position) emp.position = rec.position;
     if (!emp.line && rec.line) emp.line = rec.line;
     if (!emp.religion && rec.religion) emp.religion = rec.religion;
-    emp.entries.push({ date: rec.dateVal, rule: normalizeRuleLabel(rec.rule), religion: rec.religion || '', position: rec.position || '', dispatched: rec.dispatched || '', minutes: rec.minutes });
+    emp.entries.push({ date: rec.dateVal, rule: normalizeRuleLabel(rec.rule), religion: rec.religion || '', position: rec.position || '', dispatched: rec.dispatched || '', actual: rec.actual || '', minutes: rec.minutes });
     emp.totalMin += rec.minutes;
   });
   employees.forEach(emp => {
@@ -6150,7 +6150,7 @@ function buildCombinedPayrollData() {
     if (!emp.position && rec.position) emp.position = rec.position;
     if (!emp.line && rec.line) emp.line = rec.line;
     if (!emp.religion && rec.religion) emp.religion = rec.religion;
-    emp.entries.push({ date: rec.dateVal, rule: normalizeRuleLabel(rec.rule), religion: rec.religion || '', position: rec.position || '', dispatched: rec.dispatched || '', minutes: rec.minutes });
+    emp.entries.push({ date: rec.dateVal, rule: normalizeRuleLabel(rec.rule), religion: rec.religion || '', position: rec.position || '', dispatched: rec.dispatched || '', actual: rec.actual || '', minutes: rec.minutes });
     emp.totalMin += rec.minutes;
   });
   // Map iteration order can interleave batches/employees, so sort each
@@ -6249,6 +6249,37 @@ function payPeriodLabel() {
   return rng ? base + ' | Date range: ' + rng : base;
 }
 
+// Paid days with no punch of their own (e.g. older OT History saves) are looked up in the stored
+// biometric history and the report loaded in Biometric Validation. Display only: OT is not changed.
+async function payFillPunches(list) {
+  try {
+    const need = [];
+    list.forEach(e => e.entries.forEach(x => { if (payPunchText(x.actual) === '-') need.push({ e, x, day: parseRosterDate(x.date) }); }));
+    const dated = need.filter(n => n.day !== null);
+    if (!dated.length) return;
+    let lo = Infinity, hi = -Infinity;
+    dated.forEach(n => { lo = Math.min(lo, n.day); hi = Math.max(hi, n.day); });
+    const ids = new Set(dated.map(n => normalizeEmployeeKey(n.e.sap)));
+    const map = new Map();
+    const add = (id, ts, dir) => { if (id && ids.has(id)) map.set(bvhKey(id, ts, dir), [id, '', bvIsoTs(ts), dir === 'E' ? 'Sign-in' : 'Sign-out']); };
+    if (BVH.available) (await bvhLoadRange(lo - BV_DAY, hi + 2 * BV_DAY)).forEach(p => add(p.id, p.ts, p.d));
+    ((bvResult && bvResult.punches) || []).forEach(p => add(normalizeEmployeeKey(p.id), p.ts, p.dir));
+    if (!map.size) return;
+    let S; try { S = (bvResult && bvResult.settings) || bvReadSettings(); } catch (e) { S = { ...BV_DEFAULTS }; }
+    const byId = new Map();
+    bvProcess([...map.values()], { ts: 2, id: 0, name: 1, dir: 3, res: null, start: 0 }, 'ANY', S).results.forEach(pr => {
+      const k = normalizeEmployeeKey(pr.id);
+      if (!byId.has(k)) byId.set(k, []);
+      byId.get(k).push(pr);
+    });
+    const idx = { byId, exById: new Map() };
+    dated.forEach(n => {
+      const p = otBvCrossCheck(idx, null, n.e.sap, n.x.date, n.x.dispatched, true).p;
+      if (p) n.x.actual = (p.firstEntryTs !== null ? bvFmtTime(p.firstEntryTs) : 'N/A') + ' - ' + (p.lastExitTs !== null ? bvFmtTime(p.lastExitTs) : 'N/A');
+    });
+  } catch (err) { console.warn('Punch lookup for the accrual statement failed', err); }
+}
+
 function populatePayrollUI() {
   const period = el('payPeriod').value;
   if (period === '__all__') {
@@ -6259,6 +6290,7 @@ function populatePayrollUI() {
     payrollEmployees = buildPayrollData();
   }
   payrollEmployees = applyPayDateRange(payrollEmployees);
+  payFillPunches(payrollEmployees);
   populatePayrollFilterOptions();
   applyPayrollFiltersAndRender();
 }
@@ -6352,6 +6384,19 @@ function renderPayrollEmployee() {
 // Dispatched duty as one readable line for the pay slip ("L46-GSM 13:00 - 01:00"); the roster cell stores it over two lines.
 function payDispatchedText(v) {
   return String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim() || '—';
+}
+// Actual biometric punch as "HH:MM - HH:MM" for the accrual statement. A punch recovered by
+// Biometric Validation wins over the roster's Actual cell (same as the corrected Excel).
+function payActualRaw(info, rosterActual) {
+  const v = info && info.bvEvidence && info.bvEvidence.actual ? info.bvEvidence.actual : rosterActual;
+  return typeof v === 'string' ? v : '';
+}
+function payPunchText(v) {
+  const parts = String(v == null ? '' : v).split(/\s+-\s+/).map(p => {
+    const m = p.match(/(\d{1,2}):(\d{2})/);
+    return m ? m[1].padStart(2, '0') + ':' + m[2] : '';
+  });
+  return parts.some(Boolean) ? (parts[0] || 'N/A') + ' - ' + (parts[1] || 'N/A') : '-';
 }
 function pdfSafeText(s) {
   return String(s == null ? '' : s)
@@ -6456,7 +6501,7 @@ function renderEmployeePage(doc, e) {
   if (doc.setCharSpace) doc.setCharSpace(0);
   { let yy = 56; const last = rLines.length - 1; rLines.forEach((t,i) => { if (i === 1) yy = 63; else if (i > 1) yy += (i === last ? 7 : 5.5); doc.text(t, rX, yy, {charSpace:0}); }); }
   doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(100,116,139); doc.text('PAID OVERTIME DETAILS',18,82);
-  doc.autoTable({startY:87,head:[['Date','Rule','Religion','Position','Dispatched Duty','Paid OT']],body:e.entries.map(x=>[formatRosterDate(x.date),x.rule,x.religion||'—',x.position||'—',pdfSafeText(payDispatchedText(x.dispatched)),minutesToTotalHHMM(x.minutes)]),theme:'grid',styles:{font:'helvetica',fontSize:8.5,cellPadding:3,textColor:[45,55,72],lineColor:[226,232,240],lineWidth:.2},headStyles:{fillColor:[37,99,235],textColor:[255,255,255],fontStyle:'bold'},columnStyles:{4:{cellWidth:'auto'},5:{halign:'right',fontStyle:'bold',textColor:[22,101,52]}},alternateRowStyles:{fillColor:[248,250,252]}});
+  doc.autoTable({startY:87,head:[['Date','Rule','Religion','Position','Dispatched Duty','Punch In - Out','Paid OT']],body:e.entries.map(x=>[formatRosterDate(x.date),x.rule,x.religion||'—',x.position||'—',pdfSafeText(payDispatchedText(x.dispatched)),payPunchText(x.actual),minutesToTotalHHMM(x.minutes)]),theme:'grid',styles:{font:'helvetica',fontSize:8.5,cellPadding:3,textColor:[45,55,72],lineColor:[226,232,240],lineWidth:.2},headStyles:{fillColor:[37,99,235],textColor:[255,255,255],fontStyle:'bold'},columnStyles:{0:{cellWidth:21},4:{cellWidth:'auto'},5:{cellWidth:26},6:{halign:'right',fontStyle:'bold',textColor:[22,101,52]}},alternateRowStyles:{fillColor:[248,250,252]}});
   let y=doc.lastAutoTable.finalY+12;
   // The logo/signature/"Generated" footer is FIXED at y=272-286 — it does
   // NOT move with table length. The total-OT box + note below it, on the
@@ -6544,7 +6589,7 @@ async function downloadPayrollExcel() {
 
 el('tabValidator').addEventListener('click',()=>switchTab('validator'));
 el('tabMaintenance').addEventListener('click',()=>switchTab('maintenance'));
-el('tabPayslip').addEventListener('click',()=>switchTab('payslip'));
+el('tabPayslip').addEventListener('click',()=>{ switchTab('payslip'); payFillPunches(payrollEmployees); });
 el('tabDeduction').addEventListener('click',()=>switchTab('deduction'));
 el('tabUndertime').addEventListener('click',()=>switchTab('undertime'));
 el('tabNight').addEventListener('click',()=>switchTab('night'));
@@ -7559,7 +7604,7 @@ el('saveHistoryBtn').addEventListener('click', async () => {
         batchId, empDateKey: key, empKey: key.split('||')[0],
         sap: v.sap, name: v.name, dateVal: v.dateVal, minutes: v.minutes, rule: v.rule,
         religion: v.religion || '', line: v.line || '', position: v.position || '',
-        noBiometric: !!v.noBiometric, dispatched: v.dispatched || '',
+        noBiometric: !!v.noBiometric, dispatched: v.dispatched || '', actual: v.actual || '',
       });
     });
     const periodLabel = blocks.length ? `${formatRosterDate(blocks[0].dateVal)} → ${formatRosterDate(blocks[blocks.length-1].dateVal)}` : '';
@@ -7660,7 +7705,7 @@ function buildMasterOtReference() {
       const minutes = (info && typeof info.minutes === 'number') ? info.minutes : null;
       const position = getVal(ws, r, block.startCol + 4) || firstPosition;
       const dispatchedRaw = getVal(ws, r, block.startCol + 1);   // Dispatched cell: "CODE\nHH:MM - HH:MM"
-      map.set(empKey + '||' + dateKey, { sap: sap ?? '', name: String(name), dateVal: block.dateVal, minutes, rule: info?.rule || null, religion, line, position, noBiometric: !!info?.noBiometric, dispatched: typeof dispatchedRaw === 'string' ? dispatchedRaw : '' });
+      map.set(empKey + '||' + dateKey, { sap: sap ?? '', name: String(name), dateVal: block.dateVal, minutes, rule: info?.rule || null, religion, line, position, noBiometric: !!info?.noBiometric, dispatched: typeof dispatchedRaw === 'string' ? dispatchedRaw : '', actual: payActualRaw(info, getVal(ws, r, block.startCol + 2)) });
     });
   }
   return { map, employeeKeys, employeeNames, employeeCount: employeeKeys.size, dayCount: blocks.length };

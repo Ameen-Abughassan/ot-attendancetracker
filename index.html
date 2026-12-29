@@ -6254,7 +6254,12 @@ function payPeriodLabel() {
 async function payFillPunches(list) {
   try {
     const need = [];
-    list.forEach(e => e.entries.forEach(x => { if (payPunchText(x.actual) === '-') need.push({ e, x, day: parseRosterDate(x.date) }); }));
+    list.forEach(e => e.entries.forEach(x => {
+      if (payPunchText(x.actual) !== '-') return;
+      // saved records may hold the date with dots, dashes, slashes or as YYYY-MM-DD
+      const date = String(x.date || '').trim().replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3.$2.$1').replace(/[-\/]/g, '.');
+      need.push({ e, x, date, day: parseRosterDate(date) });
+    }));
     const dated = need.filter(n => n.day !== null);
     if (!dated.length) return;
     let lo = Infinity, hi = -Infinity;
@@ -6262,7 +6267,13 @@ async function payFillPunches(list) {
     const ids = new Set(dated.map(n => normalizeEmployeeKey(n.e.sap)));
     const map = new Map();
     const add = (id, ts, dir) => { if (id && ids.has(id)) map.set(bvhKey(id, ts, dir), [id, '', bvIsoTs(ts), dir === 'E' ? 'Sign-in' : 'Sign-out']); };
-    if (BVH.available) (await bvhLoadRange(lo - BV_DAY, hi + 2 * BV_DAY)).forEach(p => add(p.id, p.ts, p.d));
+    if (BVH.available) {
+      // a few staff: read only their punches (much faster than loading every punch in the date range)
+      let stored = [];
+      if (ids.size <= 20) for (const id of ids) stored = stored.concat(await bvhStaffPunches(id));
+      else stored = await bvhLoadRange(lo - BV_DAY, hi + 2 * BV_DAY);
+      stored.forEach(p => { if (p.ts >= lo - BV_DAY && p.ts <= hi + 2 * BV_DAY) add(p.id, p.ts, p.d); });
+    }
     ((bvResult && bvResult.punches) || []).forEach(p => add(normalizeEmployeeKey(p.id), p.ts, p.dir));
     if (!map.size) return;
     let S; try { S = (bvResult && bvResult.settings) || bvReadSettings(); } catch (e) { S = { ...BV_DEFAULTS }; }
@@ -6274,7 +6285,7 @@ async function payFillPunches(list) {
     });
     const idx = { byId, exById: new Map() };
     dated.forEach(n => {
-      const p = otBvCrossCheck(idx, null, n.e.sap, n.x.date, n.x.dispatched, true).p;
+      const p = otBvCrossCheck(idx, null, n.e.sap, n.date, n.x.dispatched, true).p;
       if (p) n.x.actual = (p.firstEntryTs !== null ? bvFmtTime(p.firstEntryTs) : 'N/A') + ' - ' + (p.lastExitTs !== null ? bvFmtTime(p.lastExitTs) : 'N/A');
     });
   } catch (err) { console.warn('Punch lookup for the accrual statement failed', err); }
@@ -6420,15 +6431,21 @@ function pdfDocForEmployee(e) {
   return doc;
 }
 
-function previewEmployeePDF() {
+async function previewEmployeePDF() {
   if (!selectedPayrollEmployee) { setStatus('Select an employee first.', 'error'); return; }
   const btn = el('previewPdfBtn');
   const originalLabel = btn.textContent;
   btn.disabled = true; btn.textContent = 'Opening…';
+  const emp = selectedPayrollEmployee;
+  const win = window.open('', '_blank');   // opened before the lookup so the pop-up is not blocked
+  if (win) { win.document.title = 'Preparing statement…'; win.document.body.innerHTML = '<p style="font:16px sans-serif;padding:32px">Preparing the OT Accrual Statement, please wait…</p>'; }
   try {
-    const doc = pdfDocForEmployee(selectedPayrollEmployee);
+    await payFillPunches([emp]);
+    const missing = emp.entries.filter(x => payPunchText(x.actual) === '-').length;
+    el('payTableMeta').textContent = `Punch times: ${emp.entries.length - missing} of ${emp.entries.length} paid entries found for ${emp.sap}`;
+    const doc = pdfDocForEmployee(emp);
     const blobUrl = doc.output('bloburl');
-    const win = window.open(blobUrl, '_blank');
+    if (win) win.location.href = blobUrl;
     if (!win) {
       setStatus('Preview was blocked by the browser. Please allow pop-ups for this page, or use Generate Employee PDF to download it instead.', 'error');
     }
@@ -6458,10 +6475,11 @@ function payslipFilename(e) {
   return `OT_Accrual_Statement_${parts.join('_')}.pdf`;
 }
 
-function generateEmployeePDF() {
+async function generateEmployeePDF() {
   if (!selectedPayrollEmployee) { setStatus('Select an employee first.', 'error'); return; }
-  const doc = pdfDocForEmployee(selectedPayrollEmployee);
-  doc.save(payslipFilename(selectedPayrollEmployee));
+  const emp = selectedPayrollEmployee;
+  await payFillPunches([emp]);
+  pdfDocForEmployee(emp).save(payslipFilename(emp));
 }
 
 function renderEmployeePage(doc, e) {
@@ -6536,8 +6554,9 @@ function renderEmployeePage(doc, e) {
   doc.setFillColor(236,253,245); doc.roundedRect(18,y,pageW-36,24,4,4,'F'); doc.setTextColor(22,101,52); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text('TOTAL ACCRUAL OVERTIME',26,y+9); doc.setFontSize(16); doc.text(minutesToTotalHHMM(e.totalMin),pageW-26,y+15,{align:'right'}); doc.setTextColor(100,116,139); doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text(noteLines,18,y+36); doc.setDrawColor(224,231,239); doc.line(18,272,90,272); doc.setTextColor(23,43,77); doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.text('Resource Planning Team',18,278); const logoH2 = 12.5, logoW2 = logoH2 * RP_LOGO_ASPECT; doc.addImage(RP_LOGO_B64,'PNG',pageW-26-logoW2,273.5,logoW2,logoH2); doc.setTextColor(148,163,184); doc.setFontSize(7.5); doc.text(`Generated: ${new Date().toLocaleString()}`,18,286);
 }
 
-function generateAllPayrollPDF() {
+async function generateAllPayrollPDF() {
   if (!filteredPayrollEmployees.length) return;
+  await payFillPunches(filteredPayrollEmployees);
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit:'mm', format:'a4' });
   filteredPayrollEmployees.forEach((e,i)=>{ if(i>0) doc.addPage(); renderEmployeePage(doc,e); });
@@ -6550,6 +6569,7 @@ async function generateAllPayrollZip() {
   const originalLabel = btn.textContent;
   btn.disabled = true; btn.textContent = 'Zipping…';
   try {
+    await payFillPunches(filteredPayrollEmployees);
     const zip = new JSZip();
     const usedNames = new Set();
     filteredPayrollEmployees.forEach(e => {

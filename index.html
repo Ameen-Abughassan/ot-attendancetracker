@@ -215,12 +215,14 @@
   .claim-master-banner.ready{background:var(--green-soft);border-color:#bbf7d0;color:#15803d;}
   .claim-status{font-family:var(--mono);font-size:10px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap;display:inline-block;}
   .claim-status.ok{background:var(--green-soft);color:#15803d;border:1px solid #bbf7d0;}
-  .claim-status.warn{background:#fff3dc;color:#a65b00;border:1px solid #fed7aa;}
-  .claim-status.bad{background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;}
-  .claim-status.neutral{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;}
-  .claim-status.bad2{background:#fde8e8;color:#9f1239;border:1px solid #fbcfe8;}
-  .claim-status.dup{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe;}
-  .claim-status.nobio{background:#fef3c7;color:#92400e;border:1px solid #fde68a;}
+  .claim-status.warn{background:#ffedd5;color:#c2410c;border:1px solid #fdba74;}
+  .claim-status.bad{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;}
+  .claim-status.neutral{background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;}
+  .claim-status.bad2{background:#fce7f3;color:#be185d;border:1px solid #f9a8d4;}
+  .claim-status.dup{background:#ede9fe;color:#6d28d9;border:1px solid #c4b5fd;}
+  .claim-status.nobio{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;}
+  .claim-status.noemp{background:#ccfbf1;color:#0f766e;border:1px solid #5eead4;}
+  #claimBody td.claim-corrected{color:#15803d;font-weight:700;}
 
   .dropzone{
     position:relative;height:100%;background:linear-gradient(180deg,#fff,#fbfdff);border:1.5px dashed #b8c8e0;border-radius:var(--radius);
@@ -2550,8 +2552,8 @@ main .tab-panel label.excl-small input[type=number]{width:72px !important;height
           <select id="claimStatusFilter">
             <option value="">All Statuses</option>
             <option value="Matched / Valid">Matched / Valid</option>
-            <option value="Claimed Less Than Approved OT">Claimed Less Than Approved OT</option>
-            <option value="Claimed More Than Approved OT">Claimed More Than Approved OT</option>
+            <option value="Claimed Less Than Accrual OT">Claimed Less Than Accrual OT</option>
+            <option value="Claimed More Than Accrual OT">Claimed More Than Accrual OT</option>
             <option value="No OT Record Found">No OT Record Found</option>
             <option value="Date Mismatch">Date Mismatch</option>
             <option value="Employee Not Found">Employee Not Found</option>
@@ -7863,12 +7865,13 @@ function formatSignedMinutes(min) {
 function claimStatusClass(status) {
   switch (status) {
     case 'Matched / Valid': return 'ok';
-    case 'Claimed Less Than Approved OT': return 'warn';
-    case 'Claimed More Than Approved OT': return 'bad';
+    case 'Claimed Less Than Accrual OT': return 'warn';
+    case 'Claimed More Than Accrual OT': return 'bad';
     case 'No OT Record Found': return 'neutral';
     case 'Duplicate Claim': return 'dup';
+    case 'Employee Not Found': return 'noemp';
     case 'No Biometric Record': return 'nobio';
-    default: return 'bad2'; // Date Mismatch, Employee Not Found
+    default: return 'bad2'; // Date Mismatch
   }
 }
 
@@ -7990,8 +7993,8 @@ function runClaimValidation() {
         } else {
           const diff = claimedMin - correctedMin;
           if (Math.abs(diff) <= 1) status = 'Matched / Valid';
-          else if (diff < 0) status = 'Claimed Less Than Approved OT';
-          else status = 'Claimed More Than Approved OT';
+          else if (diff < 0) status = 'Claimed Less Than Accrual OT';
+          else status = 'Claimed More Than Accrual OT';
         }
       }
     }
@@ -8016,12 +8019,12 @@ function renderClaimResults() {
   el('claimSummary').innerHTML = `
     <div class="stat"><div class="n">${claimResults.length}</div><div class="l">Claimed OT records</div></div>
     <div class="stat" style="color:#15803d"><div class="n">${counts['Matched / Valid']||0}</div><div class="l">Matched / Valid</div></div>
-    <div class="stat flag"><div class="n">${counts['Claimed More Than Approved OT']||0}</div><div class="l">Claimed More Than Approved</div></div>
-    <div class="stat" style="color:#a65b00"><div class="n">${counts['Claimed Less Than Approved OT']||0}</div><div class="l">Claimed Less Than Approved</div></div>
+    <div class="stat" style="color:#b91c1c"><div class="n">${counts['Claimed More Than Accrual OT']||0}</div><div class="l">Claimed More Than Accrual OT</div></div>
+    <div class="stat" style="color:#c2410c"><div class="n">${counts['Claimed Less Than Accrual OT']||0}</div><div class="l">Claimed Less Than Accrual OT</div></div>
     <div class="stat" style="color:#475569"><div class="n">${counts['No OT Record Found']||0}</div><div class="l">No OT Record Found</div></div>
-    <div class="stat" style="color:#92400e"><div class="n">${counts['No Biometric Record']||0}</div><div class="l">No Biometric Record</div></div>
-    <div class="stat" style="color:#5b21b6"><div class="n">${counts['Duplicate Claim']||0}</div><div class="l">Duplicate Claim</div></div>
-    <div class="stat" style="color:#9f1239"><div class="n">${(counts['Date Mismatch']||0)+(counts['Employee Not Found']||0)}</div><div class="l">Date Mismatch / Employee Not Found</div></div>
+    <div class="stat" style="color:#1d4ed8"><div class="n">${counts['No Biometric Record']||0}</div><div class="l">No Biometric Record</div></div>
+    <div class="stat" style="color:#6d28d9"><div class="n">${counts['Duplicate Claim']||0}</div><div class="l">Duplicate Claim</div></div>
+    <div class="stat" style="color:#be185d"><div class="n">${(counts['Date Mismatch']||0)+(counts['Employee Not Found']||0)}</div><div class="l">Date Mismatch / Employee Not Found</div></div>
   `;
   applyClaimFiltersAndRender();
 }
@@ -8040,7 +8043,7 @@ function applyClaimFiltersAndRender() {
       <td class="num">${esc(r.sapDisplay)}</td>
       <td class="name">${esc(r.name)}</td>
       <td class="num">${esc(r.dateDisplay)}</td>
-      <td class="num">${r.correctedMin !== null ? minutesToTotalHHMM(r.correctedMin) : '—'}</td>
+      <td class="num claim-corrected">${r.correctedMin !== null ? minutesToTotalHHMM(r.correctedMin) : '—'}</td>
       <td class="num">${r.claimedMin !== null ? minutesToTotalHHMM(r.claimedMin) : '—'}</td>
       <td class="num">${formatSignedMinutes(r.diffMin)}</td>
       <td><span class="claim-status ${claimStatusClass(r.status)}">${esc(r.status)}</span></td>
@@ -8090,13 +8093,13 @@ el('claimDownloadBtn').addEventListener('click', async () => {
     ws.getRow(1).eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF7C3AED'}};c.alignment={horizontal:'center'}});
     const statusColors = {
       'Matched / Valid': 'FF15803D',
-      'Claimed Less Than Approved OT': 'FFA65B00',
-      'Claimed More Than Approved OT': 'FFB91C1C',
+      'Claimed Less Than Accrual OT': 'FFC2410C',
+      'Claimed More Than Accrual OT': 'FFB91C1C',
       'No OT Record Found': 'FF475569',
-      'No Biometric Record': 'FF92400E',
-      'Duplicate Claim': 'FF5B21B6',
-      'Date Mismatch': 'FF9F1239',
-      'Employee Not Found': 'FF9F1239',
+      'No Biometric Record': 'FF1D4ED8',
+      'Duplicate Claim': 'FF6D28D9',
+      'Date Mismatch': 'FFBE185D',
+      'Employee Not Found': 'FF0F766E',
     };
     claimResults.forEach(r => {
       const row = ws.addRow({
@@ -8107,6 +8110,7 @@ el('claimDownloadBtn').addEventListener('click', async () => {
         status: r.status,
       });
       row.getCell('status').font = { color: { argb: statusColors[r.status] || 'FF000000' }, bold: true };
+      row.getCell('corrected').font = { color: { argb: 'FF15803D' }, bold: true };
     });
     ws.views = [{ state:'frozen', ySplit:1 }];
     ws.autoFilter = 'A1:G' + ws.rowCount;
@@ -8121,8 +8125,8 @@ el('claimDownloadBtn').addEventListener('click', async () => {
     const summaryRows = [
       ['Total claimed OT records', claimResults.length],
       ['Matched / Valid', counts['Matched / Valid']||0],
-      ['Claimed Less Than Approved OT', counts['Claimed Less Than Approved OT']||0],
-      ['Claimed More Than Approved OT', counts['Claimed More Than Approved OT']||0],
+      ['Claimed Less Than Accrual OT', counts['Claimed Less Than Accrual OT']||0],
+      ['Claimed More Than Accrual OT', counts['Claimed More Than Accrual OT']||0],
       ['No OT Record Found', counts['No OT Record Found']||0],
       ['No Biometric Record', counts['No Biometric Record']||0],
       ['Duplicate Claim', counts['Duplicate Claim']||0],
@@ -8134,6 +8138,7 @@ el('claimDownloadBtn').addEventListener('click', async () => {
       sum.getCell(`A${rn}`).value = pair[0];
       sum.getCell(`B${rn}`).value = pair[1];
       sum.getCell(`B${rn}`).font = { bold:true };
+      if (statusColors[pair[0]]) sum.getCell(`A${rn}`).font = { bold:true, color:{ argb: statusColors[pair[0]] } };
     });
 
     // By-employee totals: sum of Corrected OT (and, for comparison, Claimed
